@@ -325,23 +325,75 @@ class SERVANTLY_SI_Importer {
 		}
 
 		// Assign custom taxonomy terms.
+		// Pass term IDs instead of name strings when the term already exists so WordPress
+		// never has to run term_exists() against a cold cache and accidentally creates a duplicate.
 		$speaker = $this->normalize_speaker_for_import( $parsed['speaker'] );
 		if ( '' !== $speaker ) {
-			wp_set_object_terms( $post_id, $speaker, 'servantly_si_sermon_speaker' );
+			wp_set_object_terms( $post_id, $this->resolve_term_id( $speaker, 'servantly_si_sermon_speaker' ), 'servantly_si_sermon_speaker' );
 		}
 
 		if ( '' !== $parsed['book'] ) {
-			wp_set_object_terms( $post_id, $parsed['book'], 'servantly_si_sermon_book' );
+			wp_set_object_terms( $post_id, $this->resolve_term_id( $parsed['book'], 'servantly_si_sermon_book' ), 'servantly_si_sermon_book' );
 		}
 
 		if ( '' !== $parsed['series'] ) {
-			wp_set_object_terms( $post_id, $parsed['series'], 'servantly_si_sermon_series' );
+			wp_set_object_terms( $post_id, $this->resolve_term_id( $parsed['series'], 'servantly_si_sermon_series' ), 'servantly_si_sermon_series' );
 		}
 
 		// Convert YouTube hashtags to standard WP post_tags (append, don't replace).
 		if ( ! empty( $parsed['hashtags'] ) ) {
 			wp_set_object_terms( $post_id, $parsed['hashtags'], 'post_tag', true );
 		}
+	}
+
+	/**
+	 * Resolve a term name to an existing term ID so WordPress never creates a duplicate.
+	 *
+	 * When wp_set_object_terms() receives a string it internally calls term_exists(), which
+	 * uses a transient cache. If the cache is cold (after a purge) or two cron imports overlap,
+	 * term_exists() can return false for a term that already exists and WordPress creates a
+	 * second term with the same name. Passing an integer ID bypasses that lookup entirely.
+	 *
+	 * If multiple terms with the same name already exist (a previous duplicate), the one with
+	 * the highest post count is treated as canonical and its ID is returned so future imports
+	 * naturally consolidate onto it.
+	 *
+	 * @param string $name     Term name to resolve.
+	 * @param string $taxonomy Target taxonomy slug.
+	 * @return int|string      Integer term_id when the term exists, original string when it does not.
+	 */
+	private function resolve_term_id( string $name, string $taxonomy ) {
+		if ( '' === $name ) {
+			return $name;
+		}
+
+		$found = get_terms(
+			array(
+				'taxonomy'               => $taxonomy,
+				'name'                   => $name,
+				'hide_empty'             => false,
+				'number'                 => 0,
+				'update_term_meta_cache' => false,
+			)
+		);
+
+		if ( is_wp_error( $found ) || empty( $found ) ) {
+			return $name;
+		}
+
+		if ( 1 === count( $found ) ) {
+			return (int) $found[0]->term_id;
+		}
+
+		// Multiple terms share this name; pick the one with the most posts as canonical.
+		usort(
+			$found,
+			static function ( $a, $b ) {
+				return (int) $b->count - (int) $a->count;
+			}
+		);
+
+		return (int) $found[0]->term_id;
 	}
 
 	/**

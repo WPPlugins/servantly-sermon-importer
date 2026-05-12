@@ -159,6 +159,96 @@ function servantly_si_render_bulk_merge_tab( SERVANTLY_SI_Admin $admin ): void {
 
 	<hr style="margin:36px 0;">
 
+	<h2><?php esc_html_e( 'Tool 3: Fix exact-duplicate terms', 'servantly-sermon-importer' ); ?></h2>
+	<p class="description" style="max-width:720px;">
+		<?php
+		esc_html_e( 'Scans all three sermon taxonomies for terms that share an identical name. When found, all duplicates are merged into the term with the most posts. Use this if the speaker (or book/series) dropdown on your sermon archive shows the same name twice.', 'servantly-sermon-importer' );
+		?>
+	</p>
+
+	<?php
+	// Collect duplicates across all three taxonomies for the live preview table.
+	$dupe_taxonomies = array(
+		'servantly_si_sermon_speaker' => __( 'Speaker', 'servantly-sermon-importer' ),
+		'servantly_si_sermon_book'    => __( 'Bible book', 'servantly-sermon-importer' ),
+		'servantly_si_sermon_series'  => __( 'Series', 'servantly-sermon-importer' ),
+	);
+	$all_dupes       = array();
+	foreach ( $dupe_taxonomies as $tax_slug => $tax_label ) {
+		foreach ( $admin->get_duplicate_terms( $tax_slug ) as $group ) {
+			$group['tax_label'] = $tax_label;
+			$all_dupes[]        = $group;
+		}
+	}
+
+	// Show result notice if we just ran the merge.
+	$dupes_notice = isset( $GLOBALS['servantly_si_fix_dupes_notice'] ) && is_array( $GLOBALS['servantly_si_fix_dupes_notice'] )
+		? $GLOBALS['servantly_si_fix_dupes_notice']
+		: null;
+	?>
+
+	<?php if ( $dupes_notice ) : ?>
+		<div class="notice notice-success inline" style="max-width:820px;padding:10px 14px;margin:16px 0;">
+			<p><strong><?php esc_html_e( 'Duplicate terms fixed', 'servantly-sermon-importer' ); ?></strong></p>
+			<?php if ( empty( $dupes_notice['details'] ) ) : ?>
+				<p><?php esc_html_e( 'No duplicates were found — everything was already clean.', 'servantly-sermon-importer' ); ?></p>
+			<?php else : ?>
+				<ul style="margin-left:1.2em;">
+					<?php foreach ( $dupes_notice['details'] as $line ) : ?>
+						<li><?php echo esc_html( (string) $line ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $all_dupes ) ) : ?>
+		<table class="widefat striped" style="max-width:820px;margin:16px 0;">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Field', 'servantly-sermon-importer' ); ?></th>
+					<th><?php esc_html_e( 'Name (appears N times)', 'servantly-sermon-importer' ); ?></th>
+					<th><?php esc_html_e( 'IDs / post counts', 'servantly-sermon-importer' ); ?></th>
+					<th><?php esc_html_e( 'Action', 'servantly-sermon-importer' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $all_dupes as $group ) : ?>
+					<tr>
+						<td><?php echo esc_html( $group['tax_label'] ); ?></td>
+						<td><strong><?php echo esc_html( $group['name'] ); ?></strong></td>
+						<td>
+							<?php
+							$parts = array();
+							foreach ( $group['counts'] as $tid => $cnt ) {
+								$keep    = ( $tid === $group['canonical_id'] ) ? ' ✓' : '';
+								$parts[] = sprintf( 'id %d (%d posts)%s', $tid, $cnt, $keep );
+							}
+							echo esc_html( implode( ' · ', $parts ) );
+							?>
+						</td>
+						<td><?php esc_html_e( 'Will merge into ✓', 'servantly-sermon-importer' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<form
+			method="post"
+			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+			onsubmit="return window.confirm(<?php echo wp_json_encode( __( 'Merge all duplicate terms listed above into their canonical versions? This cannot be undone.', 'servantly-sermon-importer' ) ); ?>);"
+		>
+			<input type="hidden" name="action" value="servantly_si_fix_duplicate_terms" />
+			<?php wp_nonce_field( 'servantly_si_fix_duplicate_terms' ); ?>
+			<?php submit_button( __( 'Auto-merge all duplicates', 'servantly-sermon-importer' ), 'secondary' ); ?>
+		</form>
+	<?php else : ?>
+		<p style="color:#3c763d;font-weight:600;">
+			&#10003; <?php esc_html_e( 'No duplicate terms found — all three taxonomies are clean.', 'servantly-sermon-importer' ); ?>
+		</p>
+	<?php endif; ?>
+
+	<hr style="margin:36px 0;">
+
 	<h2><?php esc_html_e( 'Tool 2: YouTube title format (imports)', 'servantly-sermon-importer' ); ?></h2>
 	<p class="description" style="max-width:820px;">
 		<?php

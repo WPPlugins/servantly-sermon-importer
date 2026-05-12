@@ -24,6 +24,9 @@ class SERVANTLY_SI_Admin {
 	/** Admin-post action slug for bulk taxonomy merge (speakers / books / series). */
 	private const BULK_MERGE_ACTION = 'servantly_si_bulk_tax_merge';
 
+	/** Admin-post action slug for auto-merging exact-duplicate taxonomy terms. */
+	private const FIX_DUPES_ACTION = 'servantly_si_fix_duplicate_terms';
+
 	/**
 	 * WhoKnew Shield Pro plugin basename (must match Pro main file path).
 	 *
@@ -68,6 +71,7 @@ class SERVANTLY_SI_Admin {
 		add_action( 'wp_ajax_servantly_si_toggle_lock', array( $this, 'ajax_toggle_lock' ) );
 		add_action( 'wp_ajax_servantly_si_preview_title_map', array( $this, 'ajax_preview_title_map' ) );
 		add_action( 'admin_post_' . self::BULK_MERGE_ACTION, array( $this, 'handle_bulk_tax_merge' ) );
+		add_action( 'admin_post_' . self::FIX_DUPES_ACTION, array( $this, 'handle_fix_duplicate_terms' ) );
 		register_setting(
 			self::OPTION_GROUP,
 			self::OPTION_NAME,
@@ -478,6 +482,16 @@ class SERVANTLY_SI_Admin {
 	}
 
 	/**
+	 * Public wrapper so the bulk-merge tab view can scan for duplicate terms without direct DB access.
+	 *
+	 * @param string $taxonomy Taxonomy slug to scan.
+	 * @return list<array{name: string, canonical_id: int, duplicate_ids: int[], counts: array<int,int>}>
+	 */
+	public function get_duplicate_terms( string $taxonomy ): array {
+		return $this->find_duplicate_terms( $taxonomy );
+	}
+
+	/**
 	 * Retrieve current plugin options with defaults applied.
 	 *
 	 * @return array<string, mixed>
@@ -694,6 +708,15 @@ class SERVANTLY_SI_Admin {
 				delete_transient( 'servantly_si_bulk_merge_result' );
 				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- one-off admin notice payload for tab view.
 				$GLOBALS['servantly_si_bulk_merge_notice'] = $note;
+			}
+		}
+
+		if ( isset( $_GET['servantly_si_dupes_done'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['servantly_si_dupes_done'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$dupes_result = get_transient( 'servantly_si_fix_dupes_result' );
+			if ( is_array( $dupes_result ) ) {
+				delete_transient( 'servantly_si_fix_dupes_result' );
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- one-off admin notice payload for tab view.
+				$GLOBALS['servantly_si_fix_dupes_notice'] = $dupes_result;
 			}
 		}
 
@@ -990,6 +1013,142 @@ class SERVANTLY_SI_Admin {
 	private function get_sermons_category_id(): int {
 		$sermons_cat = get_category_by_slug( 'sermons' );
 		return $sermons_cat instanceof WP_Term ? (int) $sermons_cat->term_id : 0;
+	}
+
+	// -------------------------------------------------------------------------
+	// Duplicate-term detection & auto-merge (Tool 3 on Bulk & titles tab).
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Admin-post handler: find every taxonomy term that shares a name with another term in the
+	 * same taxonomy and merge all duplicates into the canonical term (the one with the most posts).
+	 */
+	public function handle_fix_duplicate_terms(): void {
+		check_admin_referer( self::FIX_DUPES_ACTION );
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'Sorry, you do not have permission to do this.', 'servantly-sermon-importer' ) );
+		}
+
+		$taxonomies = array(
+			'servantly_si_sermon_speaker',
+			'servantly_si_sermon_book',
+			'servantly_si_sermon_series',
+		);
+
+		$total_merged = 0;
+		$details      = array();
+
+		foreach ( $taxonomies as $taxonomy ) {
+			$dupes = $this->find_duplicate_terms( $taxonomy );
+			foreach ( $dupes as $group ) {
+				foreach ( $group['duplicate_ids'] as $dup_id ) {
+					$moved         = $this->merge_term_into( $dup_id, $group['canonical_id'], $taxonomy );
+					$total_merged += $moved;
+					$details[]     = sprintf(
+						/* translators: 1: term name, 2: duplicate term_id, 3: canonical term_id, 4: posts moved */
+						__( '"%1$s" (id %2$d → %3$d): %4$d post(s) reassigned', 'servantly-sermon-importer' ),
+						$group['name'],
+						$dup_id,
+						$group['canonical_id'],
+						$moved
+					);
+				}
+			}
+		}
+
+		$result = array(
+			'total_merged' => $total_merged,
+			'details'      => $details,
+		);
+		set_transient( 'servantly_si_fix_dupes_result', $result, 120 );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'                    => 'servantly-sermon-importer',
+					'tab'                     => 'bulk_merge',
+					'servantly_si_dupes_done' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Find all terms in a taxonomy that share a name with at least one other term.
+	 *
+	 * Returns an array of groups, each with:
+	 *   - name         string  The shared display name.
+	 *   - canonical_id int     term_id with the highest post count (keep this one).
+	 *   - duplicate_ids int[]  All other term_ids that should be merged into canonical.
+	 *   - counts       array   Map of term_id => count for display.
+	 *
+	 * @param string $taxonomy Taxonomy slug.
+	 * @return list<array{name: string, canonical_id: int, duplicate_ids: int[], counts: array<int,int>}>
+	 */
+	private function find_duplicate_terms( string $taxonomy ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.name,
+				        GROUP_CONCAT( t.term_id    ORDER BY tt.count DESC SEPARATOR ',' ) AS term_ids,
+				        GROUP_CONCAT( tt.count     ORDER BY tt.count DESC SEPARATOR ',' ) AS counts
+				 FROM   {$wpdb->terms}        t
+				 JOIN   {$wpdb->term_taxonomy} tt ON t.term_id = tt.term_id
+				 WHERE  tt.taxonomy = %s
+				 GROUP  BY t.name
+				 HAVING COUNT(*) > 1",
+				$taxonomy
+			)
+		);
+
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
+			return array();
+		}
+
+		$dupes = array();
+		foreach ( $rows as $row ) {
+			$ids     = array_map( 'intval', explode( ',', $row->term_ids ) );
+			$cnts    = array_map( 'intval', explode( ',', $row->counts ) );
+			$dupes[] = array(
+				'name'          => $row->name,
+				'canonical_id'  => $ids[0],
+				'duplicate_ids' => array_slice( $ids, 1 ),
+				'counts'        => array_combine( $ids, $cnts ),
+			);
+		}
+
+		return $dupes;
+	}
+
+	/**
+	 * Move all posts from a duplicate term into the canonical term, then delete the duplicate.
+	 *
+	 * @param int    $from_id  term_id of the duplicate to remove.
+	 * @param int    $into_id  term_id of the canonical term to keep.
+	 * @param string $taxonomy Taxonomy slug.
+	 * @return int             Number of posts whose term assignment was updated.
+	 */
+	private function merge_term_into( int $from_id, int $into_id, string $taxonomy ): int {
+		$post_ids = get_objects_in_term( $from_id, $taxonomy );
+		if ( is_wp_error( $post_ids ) || empty( $post_ids ) ) {
+			wp_delete_term( $from_id, $taxonomy );
+			return 0;
+		}
+
+		$moved = 0;
+		foreach ( $post_ids as $post_id ) {
+			wp_remove_object_terms( (int) $post_id, $from_id, $taxonomy );
+			wp_set_object_terms( (int) $post_id, $into_id, $taxonomy, true );
+			++$moved;
+		}
+
+		wp_delete_term( $from_id, $taxonomy );
+
+		return $moved;
 	}
 
 	/**
