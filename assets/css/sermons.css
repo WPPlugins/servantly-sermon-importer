@@ -1,0 +1,1343 @@
+/* =============================================================================
+   CCLA Sermon Archive — styles modeled on calvarycch.org/sermons
+   ============================================================================= */
+
+/* ── CSS custom properties — scoped to :root so single sermon pages inherit ── */
+:root {
+	--servantly-navy:           #1a2744;
+	--servantly-navy-dark:      #111c36;
+	--servantly-gold:           #d6754f;
+	--servantly-gold-dark:      #b85c38;
+	--servantly-secondary:      #226053;
+	--servantly-secondary-dark: #1a4a3e;
+	--servantly-live:           #e03030;
+	--servantly-watch-bg:       #0f1117;
+	--servantly-watch-surface:  #1c2333;
+	--servantly-watch-footer:   #13171f;
+	--servantly-watch-panel:    #243044;
+	--servantly-white:          #ffffff;
+	--servantly-gray-100:       #f5f6f8;
+	--servantly-gray-200:       #e8eaed;
+	--servantly-gray-500:       #6b7280;
+	--servantly-gray-700:       #374151;
+	--servantly-radius:         6px;
+	--servantly-shadow:         0 2px 12px rgba(0, 0, 0, .10);
+}
+
+/* ── Reset / scope ─────────────────────────────────────────────────────────── */
+.servantly-sermons-page *,
+.servantly-sermons-page *::before,
+.servantly-sermons-page *::after {
+	box-sizing: border-box;
+}
+
+.servantly-sermons-page {
+	font-family: inherit;
+	color: var(--servantly-gray-700);
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────────── */
+.servantly-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 28px;
+	border-radius: var(--servantly-radius);
+	font-size: .95rem;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+	border: 2px solid transparent;
+	transition: background .2s, color .2s, border-color .2s;
+}
+
+.servantly-btn--primary {
+	background: var(--servantly-gold);
+	color: #fff;
+	border-color: var(--servantly-gold);
+}
+
+.servantly-btn--primary:hover {
+	background: var(--servantly-gold-dark);
+	border-color: var(--servantly-gold-dark);
+	color: #fff;
+}
+
+.servantly-btn--secondary {
+	background: transparent;
+	color: var(--servantly-white);
+	border-color: rgba(255, 255, 255, .6);
+}
+
+.servantly-btn--secondary:hover {
+	background: rgba(255, 255, 255, .15);
+	border-color: var(--servantly-white);
+}
+
+.servantly-btn--outline {
+	background: transparent;
+	color: var(--servantly-gold);
+	border-color: var(--servantly-gold);
+}
+
+.servantly-btn--outline:hover {
+	background: var(--servantly-gold);
+	color: var(--servantly-white);
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────────── */
+.servantly-hero {
+	position: relative;
+	min-height: 540px;
+	display: flex;
+	align-items: flex-end;
+	background: var(--servantly-navy-dark) center / cover no-repeat;
+	padding: 0;
+}
+
+.servantly-hero__overlay {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		to top,
+		color-mix(in srgb, var(--servantly-navy-dark) 95%, transparent) 0%,
+		color-mix(in srgb, var(--servantly-navy-dark) 55%, transparent) 55%,
+		color-mix(in srgb, var(--servantly-navy-dark) 25%, transparent) 100%
+	);
+}
+
+.servantly-hero__content {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	max-width: 520px;
+	margin-left: auto;
+	padding: 60px 48px;
+	color: var(--servantly-white);
+	text-align: right;
+}
+
+/* 1 — Label: "The Message" */
+.servantly-hero__eyebrow {
+	font-size: 1.75rem;
+	font-weight: 700;
+	letter-spacing: .01em;
+	text-transform: none;
+	color: var(--servantly-gold);
+	margin: 0 0 4px;
+}
+
+/* 2 — Passage: tight under the label */
+.servantly-hero__scripture {
+	font-size: .75rem;
+	font-weight: 600;
+	letter-spacing: .14em;
+	text-transform: uppercase;
+	color: rgba(255, 255, 255, .5);
+	margin: 0 0 20px;
+}
+
+/* 3 — Sermon title: large, heavy, all-caps */
+.servantly-hero__title {
+	font-size: clamp(2rem, 5vw, 3.4rem);
+	font-weight: 900;
+	line-height: 1.05;
+	text-transform: uppercase;
+	letter-spacing: .03em;
+	margin: 0 0 12px;
+}
+
+
+.servantly-hero__title a {
+	color: var(--servantly-white);
+	text-decoration: none;
+}
+
+.servantly-hero__title a:hover {
+	color: var(--servantly-gold);
+}
+
+/* 4 — Speaker: light, small, separated from title */
+.servantly-hero__speaker {
+	font-size: .9rem;
+	font-weight: 400;
+	letter-spacing: .1em;
+	text-transform: uppercase;
+	color: rgba(255, 255, 255, .6);
+	margin: 0 0 28px;
+}
+
+/* 5 — Buttons */
+.servantly-hero__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 12px;
+}
+
+/* ── Live banner ────────────────────────────────────────────────────────────── */
+.servantly-live-banner {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 22px;
+	background: transparent;
+	color: var(--servantly-gold);
+	text-decoration: none;
+	font-size: .82rem;
+	font-weight: 600;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	border-radius: 12px 12px 0 0;
+	border: 2px solid var(--servantly-gold);
+	border-bottom: none;
+	transition: background .2s ease, color .2s ease;
+}
+
+.servantly-live-banner:hover {
+	background: color-mix(in srgb, var(--servantly-gold) 8%, transparent);
+	color: var(--servantly-gold);
+}
+
+/* Red pulsing dot */
+.servantly-live-banner__dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--servantly-live);
+	flex-shrink: 0;
+	animation: servantly-live-pulse-banner 1.4s ease-in-out infinite;
+}
+
+@keyframes servantly-live-pulse-banner {
+	0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--servantly-live) 60%, transparent); }
+	50%      { opacity: .6; box-shadow: 0 0 0 5px transparent; }
+}
+
+.servantly-live-banner__label {
+	flex: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.servantly-live-banner__cta {
+	flex-shrink: 0;
+	font-weight: 700;
+}
+
+/* Connect live banner to hero with matching terracotta border */
+.servantly-live-banner + .servantly-hero--shortcode {
+	border-radius: 0 0 12px 12px;
+	border: 2px solid var(--servantly-gold);
+	border-top: none;
+}
+
+/* ── Countdown banner ───────────────────────────────────────────────────────── */
+.servantly-countdown-banner {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	flex-wrap: wrap;
+	padding: 10px 22px;
+	background: transparent;
+	color: var(--servantly-gold);
+	font-size: .82rem;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+	border-radius: 12px 12px 0 0;
+	border: 2px solid var(--servantly-gold);
+	border-bottom: none;
+}
+
+.servantly-cd__label {
+	flex-shrink: 0;
+	opacity: .9;
+}
+
+/* Post-start grace: sentence case, no giant 00:00:00 timer */
+.servantly-countdown-banner--buffer {
+	justify-content: center;
+	text-transform: none;
+	letter-spacing: .02em;
+	font-weight: 500;
+}
+
+.servantly-countdown-banner--buffer .servantly-cd__label {
+	text-align: center;
+	max-width: 36em;
+	line-height: 1.35;
+}
+
+.servantly-countdown-banner--buffer .servantly-cd__timer {
+	display: none;
+}
+
+.servantly-cd__timer {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.servantly-cd__unit {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	line-height: 1;
+}
+
+.servantly-cd__num {
+	font-size: 1.4rem;
+	font-weight: 800;
+	letter-spacing: -.01em;
+	color: var(--servantly-gold);
+	min-width: 2ch;
+	text-align: center;
+}
+
+.servantly-cd__unit-label {
+	font-size: .6rem;
+	font-weight: 500;
+	letter-spacing: .1em;
+	color: color-mix(in srgb, var(--servantly-gold) 70%, transparent);
+	margin-top: 2px;
+}
+
+.servantly-cd__sep {
+	font-size: 1.2rem;
+	font-weight: 700;
+	color: color-mix(in srgb, var(--servantly-gold) 50%, transparent);
+	align-self: flex-start;
+	padding-top: 2px;
+}
+
+/* Connect countdown banner to hero */
+.servantly-countdown-banner + .servantly-hero--shortcode {
+	border-radius: 0 0 12px 12px;
+	border: 2px solid var(--servantly-gold);
+	border-top: none;
+}
+
+/* ── Shortcode hero modifier ────────────────────────────────────────────────── */
+/* When the hero is dropped via shortcode, honour the container's width and     */
+/* use an h2 instead of h1 so heading hierarchy on the host page stays correct. */
+.servantly-hero--shortcode {
+	width: 100%;
+	border-radius: 12px;
+	overflow: hidden;
+}
+
+.servantly-hero--shortcode .servantly-hero__title {
+	font-size: clamp(1.6rem, 4vw, 2.8rem);
+}
+
+/* ── Recent strip ───────────────────────────────────────────────────────────── */
+.servantly-recent {
+	background: var(--servantly-secondary);
+	padding: 40px 0;
+}
+
+.servantly-recent__inner {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 0 24px;
+}
+
+.servantly-recent__heading {
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+	color: #ffffff;
+	margin: 0 0 20px;
+}
+
+.servantly-recent__track {
+	display: flex;
+	gap: 16px;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	-webkit-overflow-scrolling: touch;
+	padding-bottom: 8px;
+}
+
+.servantly-recent__track::-webkit-scrollbar {
+	height: 4px;
+}
+
+.servantly-recent__track::-webkit-scrollbar-track {
+	background: rgba(255, 255, 255, .08);
+}
+
+.servantly-recent__track::-webkit-scrollbar-thumb {
+	background: rgba(255, 255, 255, .5);
+	border-radius: 2px;
+}
+
+/* ── Cards (shared) ─────────────────────────────────────────────────────────── */
+.servantly-card {
+	display: flex;
+	flex-direction: column;
+	background: var(--servantly-white);
+	border-radius: var(--servantly-radius);
+	overflow: hidden;
+	text-decoration: none;
+	color: var(--servantly-gray-700);
+	box-shadow: var(--servantly-shadow);
+	transition: transform .2s, box-shadow .2s;
+}
+
+.servantly-card:hover {
+	transform: translateY(-3px);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
+}
+
+.servantly-card__thumb {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	background: var(--servantly-navy) center / cover no-repeat;
+	flex-shrink: 0;
+	overflow: hidden;
+}
+
+.servantly-card__play {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, .25);
+	opacity: 0;
+	transition: opacity .2s;
+}
+
+.servantly-card:hover .servantly-card__play {
+	opacity: 1;
+}
+
+.servantly-card__play svg {
+	width: 48px;
+	height: 48px;
+	flex-shrink: 0;
+	filter: drop-shadow(0 2px 6px rgba(0,0,0,.45));
+	transition: transform .18s;
+}
+
+.servantly-card:hover .servantly-card__play svg {
+	transform: scale(1.1);
+}
+
+.servantly-card__body {
+	padding: 14px 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	flex: 1;
+}
+
+.servantly-card__scripture {
+	font-size: .75rem;
+	font-weight: 600;
+	color: var(--servantly-gold);
+	text-transform: uppercase;
+	letter-spacing: .06em;
+	margin: 0;
+}
+
+.servantly-card__title {
+	font-size: .95rem;
+	font-weight: 700;
+	line-height: 1.3;
+	margin: 0;
+	color: var(--servantly-navy);
+}
+
+.servantly-card__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin: 4px 0 0;
+	font-size: .75rem;
+	color: var(--servantly-gray-500);
+}
+
+.servantly-card__series {
+	background: var(--servantly-gray-200);
+	color: var(--servantly-navy);
+	font-weight: 600;
+	padding: 2px 8px;
+	border-radius: 20px;
+	font-size: .7rem;
+}
+
+/* ── Compact card (recent strip) ────────────────────────────────────────────── */
+.servantly-card--compact {
+	min-width: 220px;
+	max-width: 240px;
+	scroll-snap-align: start;
+	flex-shrink: 0;
+}
+
+.servantly-card--compact .servantly-card__title {
+	font-size: .875rem;
+}
+
+/* ── Library section ────────────────────────────────────────────────────────── */
+.servantly-library {
+	background: var(--servantly-gray-100);
+	padding: 50px 0 70px;
+}
+
+.servantly-library__inner {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 0 24px;
+}
+
+.servantly-library__heading {
+	font-size: 1.5rem;
+	font-weight: 800;
+	color: var(--servantly-navy);
+	margin: 0 0 24px;
+}
+
+/* ── Filter bar ─────────────────────────────────────────────────────────────── */
+.servantly-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 32px;
+	padding: 18px 20px;
+	background: var(--servantly-white);
+	border-radius: var(--servantly-radius);
+	box-shadow: var(--servantly-shadow);
+}
+
+.servantly-filter__select {
+	flex: 1;
+	min-width: 160px;
+	padding: 9px 32px 9px 12px;
+	font-size: .9rem;
+	color: var(--servantly-navy);
+	background: var(--servantly-gray-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%231a2744' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+	border: 1.5px solid var(--servantly-gray-200);
+	border-radius: var(--servantly-radius);
+	appearance: none;
+	-webkit-appearance: none;
+	cursor: pointer;
+	transition: border-color .2s;
+}
+
+.servantly-filter__select:focus {
+	outline: 2px solid var(--servantly-gold);
+	outline-offset: 1px;
+	border-color: var(--servantly-gold);
+}
+
+.servantly-filter__select--sort {
+	flex: 0 0 auto;
+	min-width: 190px;
+	border-left: 1.5px solid var(--servantly-gray-200);
+}
+
+/* ── Results grid ───────────────────────────────────────────────────────────── */
+.servantly-sermons__grid-error {
+	padding: 40px;
+	text-align: center;
+	color: var(--servantly-gray-500);
+}
+
+.servantly-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 24px;
+	min-height: 200px;
+}
+
+.servantly-grid .servantly-card {
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+}
+
+/* ── Loading spinner ────────────────────────────────────────────────────────── */
+.servantly-loading {
+	grid-column: 1 / -1;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	padding: 60px;
+}
+
+.servantly-spinner {
+	width: 40px;
+	height: 40px;
+	border: 3px solid var(--servantly-gray-200);
+	border-top-color: var(--servantly-navy);
+	border-radius: 50%;
+	animation: servantly-spin .7s linear infinite;
+}
+
+@keyframes servantly-spin {
+	to { transform: rotate(360deg); }
+}
+
+/* ── Load more / no results ─────────────────────────────────────────────────── */
+.servantly-loadmore-wrap {
+	display: flex;
+	justify-content: center;
+	margin-top: 36px;
+}
+
+.servantly-no-results {
+	color: var(--servantly-gray-500);
+	font-size: 1rem;
+	text-align: center;
+	padding: 40px 0;
+	margin: 0;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+	.servantly-hero {
+		min-height: 360px;
+	}
+
+	.servantly-hero__content {
+		max-width: 100%;
+		margin-left: 0;
+		padding: 32px 20px 20px;
+		text-align: left;
+	}
+
+	.servantly-hero__actions {
+		justify-content: flex-start;
+	}
+
+	/* Scale down type on small screens */
+	.servantly-hero__title {
+		font-size: clamp(1.4rem, 6vw, 2rem);
+	}
+
+	.servantly-hero__eyebrow {
+		font-size: 1rem;
+	}
+
+	.servantly-filters {
+		flex-direction: column;
+	}
+
+	.servantly-filter__select,
+	.servantly-filter__select--sort {
+		min-width: 0;
+		width: 100%;
+	}
+
+	.servantly-grid {
+		grid-template-columns: 1fr 1fr;
+		gap: 16px;
+	}
+}
+
+@media (max-width: 480px) {
+	.servantly-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* =============================================================================
+   Single Sermon Post
+   All rules use body.servantly-sermon-page — added via PHP body_class filter in
+   class-servantly-si-template.php — because Salient/caching setups do not always
+   put category slugs in the body class.
+   ============================================================================= */
+
+/* ── Background ─────────────────────────────────────────────────────────── */
+body.servantly-sermon-page .container-wrap {
+	background-color: #e9e8e7 !important;
+}
+
+/* ── Sermon title (output by plugin — always visible) ───────────────────── */
+.servantly-single__title {
+	font-size: 2rem;
+	font-weight: 700;
+	line-height: 1.25;
+	margin: 0 0 12px !important;
+	color: #1a1a1a;
+}
+
+/* ── Hide Salient default post chrome ───────────────────────────────────── */
+/* "By admin  April 13, 2026  No Comments" header row */
+body.servantly-sermon-page #single-below-header,
+/* Theme-rendered title (we output our own above) */
+body.servantly-sermon-page .nectar-post-header-media .post-title,
+body.servantly-sermon-page .section-title h1,
+body.servantly-sermon-page .nectar-post-header-media h1,
+/* Category labels in the title section */
+body.servantly-sermon-page .section-title .meta-category,
+body.servantly-sermon-page .section-title span.meta-category,
+/* Author bio / gravatar block below post */
+body.servantly-sermon-page #author-bio,
+body.servantly-sermon-page #author-info,
+/* Comments section and reply form */
+body.servantly-sermon-page .comments-section,
+body.servantly-sermon-page .comment-wrap,
+body.servantly-sermon-page #respond,
+body.servantly-sermon-page .comment-respond,
+/* Featured image in the post content area */
+body.servantly-sermon-page .post-content .post-thumbnail,
+body.servantly-sermon-page .post-content > figure.wp-post-image,
+/* Hide only the image/media parts of the nectar post header — not the title */
+body.servantly-sermon-page .nectar-post-header-media .featured-image-wrap,
+body.servantly-sermon-page .nectar-post-header-media .nectar-featured-image,
+body.servantly-sermon-page .nectar-post-header-media .single-featured-image,
+body.servantly-sermon-page .nectar-post-header-media figure,
+body.servantly-sermon-page .nectar-post-header-media img {
+	display: none !important;
+}
+
+/* ── YouTube embed ──────────────────────────────────────────────────────── */
+body.servantly-sermon-page .wp-block-embed,
+body.servantly-sermon-page .wp-block-embed__wrapper {
+	background: #000 !important;
+	border-radius: 8px !important;
+	overflow: hidden !important;
+	margin: 24px 0 !important;
+}
+
+body.servantly-sermon-page .wp-block-embed iframe {
+	width: 100% !important;
+	aspect-ratio: 16 / 9 !important;
+	height: auto !important;
+	display: block !important;
+}
+
+/* ── Sermon meta block (before content) ─────────────────────────────────── */
+/* Full-width background wrapper — breaks out of the content column to cover
+   .container-wrap entirely. The inline background-color is set by PHP before
+   Salient's JS runs, so the theme can never override it. */
+.servantly-single__bg-wrap {
+	position: relative !important;
+	/* Viewport-width breakout: extends to full browser width regardless of
+	   any parent max-width or padding constraints. */
+	width: 100vw !important;
+	left: 50% !important;
+	right: 50% !important;
+	margin-left: -50vw !important;
+	margin-right: -50vw !important;
+	padding: 0 !important;
+	box-sizing: border-box !important;
+}
+
+.servantly-single__content-inner {
+	max-width: 860px !important;
+	margin: 0 auto !important;
+	padding: 40px 24px 60px !important;
+	box-sizing: border-box !important;
+}
+
+.servantly-single__meta {
+	margin: 0 0 28px !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: none !important;
+}
+
+/* Speaker — Date byline (CCCH pattern: "Jack Hibbs – April 13, 2026") */
+.servantly-single__byline {
+	display: flex !important;
+	align-items: baseline !important;
+	flex-wrap: wrap !important;
+	gap: 0 !important;
+	margin: 0 0 10px !important;
+	padding: 0 !important;
+	font-size: 1rem !important;
+	color: #555 !important;
+}
+
+.servantly-single__speaker-link,
+.servantly-single__speaker {
+	font-weight: 700 !important;
+	color: var(--servantly-secondary) !important;
+	text-decoration: none !important;
+	font-size: 1rem !important;
+}
+
+.servantly-single__speaker-link:hover {
+	text-decoration: underline !important;
+}
+
+.servantly-single__byline-sep {
+	color: #555 !important;
+	font-weight: 400 !important;
+	padding: 0 6px !important;
+}
+
+.servantly-single__date {
+	color: #555 !important;
+	font-weight: 400 !important;
+}
+
+/* Series badge */
+.servantly-single__series-line {
+	margin: 0 0 10px !important;
+	padding: 0 !important;
+}
+
+.servantly-single__series-badge {
+	display: inline-block !important;
+	background: var(--servantly-secondary) !important;
+	color: #fff !important;
+	font-size: .72rem !important;
+	font-weight: 700 !important;
+	padding: 3px 12px !important;
+	border-radius: 20px !important;
+	letter-spacing: .05em !important;
+	text-transform: uppercase !important;
+	text-decoration: none !important;
+}
+
+.servantly-single__series-badge:hover {
+	background: var(--servantly-secondary-dark) !important;
+	color: #fff !important;
+}
+
+/* Scripture reference */
+.servantly-single__scripture {
+	font-size: .95rem !important;
+	color: #555 !important;
+	margin: 0 0 16px !important;
+	padding: 0 !important;
+	font-style: italic !important;
+}
+
+.servantly-single__scripture-label {
+	font-style: normal !important;
+	font-weight: 700 !important;
+	color: #333 !important;
+}
+
+.servantly-single__scripture-link {
+	color: var(--servantly-gold) !important;
+	text-decoration: underline !important;
+	text-decoration-color: color-mix(in srgb, var(--servantly-gold) 40%, transparent) !important;
+	text-underline-offset: 3px !important;
+	transition: color .15s, text-decoration-color .15s !important;
+}
+
+.servantly-single__scripture-link:hover {
+	color: var(--servantly-gold-dark) !important;
+	text-decoration-color: color-mix(in srgb, var(--servantly-gold-dark) 70%, transparent) !important;
+}
+
+/* Embedded video player on single sermon pages */
+.servantly-single__player-wrap {
+	position: relative !important;
+	width: 100% !important;
+	aspect-ratio: 16 / 9 !important;
+	background: #000 !important;
+	border-radius: 8px !important;
+	overflow: hidden !important;
+	margin: 0 0 24px !important;
+	box-shadow: 0 8px 32px rgba(0, 0, 0, .25) !important;
+}
+
+.servantly-single__player-wrap iframe {
+	position: absolute !important;
+	inset: 0 !important;
+	width: 100% !important;
+	height: 100% !important;
+	border: 0 !important;
+}
+
+/* ── Tag badges (after content) ─────────────────────────────────────────── *
+ * All tags — book, series, speaker, WP post tags — share a single unified   *
+ * dark-badge style matching CCCH's uniform tag presentation.                *
+ * -------------------------------------------------------------------------- */
+.servantly-single__description {
+	margin: 28px 0 0 !important;
+	padding: 20px !important;
+	background: #f5f5f4 !important;
+	border-left: 4px solid var(--servantly-secondary) !important;
+	border-radius: 0 6px 6px 0 !important;
+	font-size: .95rem !important;
+	line-height: 1.7 !important;
+	color: #333 !important;
+}
+
+.servantly-single__tags {
+	display: flex !important;
+	flex-wrap: wrap !important;
+	align-items: center !important;
+	gap: 8px !important;
+	margin: 32px 0 0 !important;
+	padding: 20px 0 0 !important;
+	border-top: 1px solid #ccc !important;
+}
+
+.servantly-single__tags-label {
+	font-size: .72rem !important;
+	font-weight: 700 !important;
+	color: #888 !important;
+	text-transform: uppercase !important;
+	letter-spacing: .1em !important;
+	margin-right: 2px !important;
+}
+
+.servantly-single__tag {
+	display: inline-block !important;
+	padding: 5px 13px !important;
+	background: var(--servantly-gold) !important;
+	color: #fff !important;
+	border-radius: 4px !important;
+	font-size: .78rem !important;
+	font-weight: 600 !important;
+	text-decoration: none !important;
+	transition: background .18s !important;
+}
+
+.servantly-single__tag:hover {
+	background: var(--servantly-gold-dark) !important;
+	color: #fff !important;
+}
+
+/* ==========================================================================
+   Watch Online page  [calvary_watch]
+   ========================================================================== */
+
+.servantly-watch {
+	background: var(--servantly-watch-bg);
+	color: #f0f0f0;
+	font-family: inherit;
+}
+
+/* ── Stage (main player) ─────────────────────────────────────────────────── */
+
+.servantly-watch__stage {
+	max-width: 960px;
+	margin: 0 auto;
+	padding: 40px 24px 0;
+}
+
+.servantly-watch__badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 14px;
+	border-radius: 999px;
+	font-size: .72rem;
+	font-weight: 700;
+	letter-spacing: .1em;
+	text-transform: uppercase;
+	margin-bottom: 14px;
+}
+
+.servantly-watch__badge--live {
+	background: color-mix(in srgb, var(--servantly-live) 15%, transparent);
+	color: color-mix(in srgb, var(--servantly-live) 35%, #fff);
+	border: 1px solid color-mix(in srgb, var(--servantly-live) 40%, transparent);
+}
+
+.servantly-watch__badge--recent {
+	background: color-mix(in srgb, var(--servantly-gold) 15%, transparent);
+	color: var(--servantly-gold);
+	border: 1px solid color-mix(in srgb, var(--servantly-gold) 35%, transparent);
+}
+
+.servantly-watch__live-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--servantly-live);
+	box-shadow: 0 0 0 0 color-mix(in srgb, var(--servantly-live) 60%, transparent);
+	animation: servantly-live-pulse 1.6s ease-out infinite;
+	flex-shrink: 0;
+}
+
+@keyframes servantly-live-pulse {
+	0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--servantly-live) 60%, transparent); }
+	70%  { box-shadow: 0 0 0 8px transparent; }
+	100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* Responsive 16:9 iframe wrapper */
+.servantly-watch__player-wrap {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	background: #000;
+	border-radius: 10px;
+	overflow: hidden;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+
+.servantly-watch__player-wrap iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+/* Live row: video + optional YouTube live chat drawer */
+.servantly-watch__live-row {
+	display: flex;
+	flex-direction: row;
+	align-items: stretch;
+	gap: 0;
+}
+
+.servantly-watch__live-main {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	isolation: isolate;
+}
+
+/* Keep the video below the toggle so the iframe cannot steal clicks (paint order). */
+.servantly-watch__live-main .servantly-watch__player-wrap {
+	z-index: 0;
+}
+
+.servantly-watch__chat-toggle {
+	position: absolute;
+	top: 50%;
+	right: 0;
+	z-index: 20;
+	pointer-events: auto;
+	transform: translateY(-50%);
+	width: 34px;
+	height: 72px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 10px 0 0 10px;
+	background: var(--servantly-watch-panel);
+	color: rgba(255, 255, 255, .85);
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: -4px 0 18px rgba(0, 0, 0, .35);
+	transition: background .18s, color .18s;
+}
+
+.servantly-watch__chat-toggle:hover {
+	background: color-mix(in srgb, var(--servantly-gold) 22%, var(--servantly-watch-panel));
+	color: #fff;
+}
+
+.servantly-watch__chat-toggle:focus-visible {
+	outline: 2px solid var(--servantly-gold);
+	outline-offset: 2px;
+}
+
+.servantly-watch__chat-toggle-icon {
+	display: flex;
+	transition: transform .22s ease;
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__chat-toggle-icon {
+	transform: rotate(180deg);
+}
+
+.servantly-watch__live-chat-shell {
+	flex: 0 0 0;
+	width: 0;
+	min-width: 0;
+	max-width: 0;
+	overflow: hidden;
+	opacity: 0;
+	transition: flex-basis .28s ease, max-width .28s ease, width .28s ease, opacity .2s ease, min-width .28s ease;
+	align-self: stretch;
+}
+
+/*
+ * Chat open: full-width panel below the video (not beside it), so the player
+ * stays full stage width and the embed has room for messages + composer.
+ */
+.servantly-watch__live-row--chat-open {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__chat-toggle {
+	top: auto;
+	bottom: 10px;
+	right: 10px;
+	transform: none;
+	width: 48px;
+	height: 48px;
+	border-radius: 999px;
+	box-shadow: 0 4px 20px rgba(0, 0, 0, .45);
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__live-main {
+	width: 100%;
+	max-width: 100%;
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__live-chat-shell {
+	flex: 0 0 auto;
+	width: 100%;
+	max-width: 100%;
+	min-width: 100%;
+	opacity: 1;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.servantly-watch__live-chat-inner {
+	flex: 1;
+	min-height: 0;
+	height: 100%;
+	background: #0a0a0a;
+	border-radius: 0 10px 10px 0;
+	overflow: hidden;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__live-main .servantly-watch__player-wrap {
+	border-radius: 10px;
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__live-chat-inner {
+	flex: 0 0 auto;
+	height: auto;
+	min-height: clamp(380px, 72vh, 780px);
+	min-height: clamp(380px, 72dvh, 780px);
+	border-radius: 10px;
+	margin-top: 14px;
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+	box-sizing: border-box;
+}
+
+.servantly-watch__live-chat-iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	border: 0;
+}
+
+.servantly-watch__live-row--chat-open .servantly-watch__live-chat-iframe {
+	min-height: clamp(360px, 68vh, 720px);
+	min-height: clamp(360px, 68dvh, 720px);
+	height: clamp(360px, 68vh, 720px);
+	height: clamp(360px, 68dvh, 720px);
+}
+
+.servantly-watch__no-video {
+	aspect-ratio: 16 / 9;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--servantly-watch-surface);
+	border-radius: 10px;
+	color: rgba(255, 255, 255, .4);
+	font-size: 1rem;
+}
+
+.servantly-watch__player-meta {
+	padding: 20px 0 32px;
+}
+
+.servantly-watch__player-title {
+	font-size: clamp(1.25rem, 3vw, 1.75rem);
+	font-weight: 700;
+	line-height: 1.2;
+	color: #fff;
+	margin: 0 0 8px;
+}
+
+.servantly-watch__player-title a {
+	color: inherit;
+	text-decoration: none;
+	transition: color .18s;
+}
+
+.servantly-watch__player-title a:hover {
+	color: var(--servantly-gold);
+}
+
+.servantly-watch__player-sub {
+	font-size: .85rem;
+	color: rgba(255, 255, 255, .5);
+	margin: 0;
+	letter-spacing: .04em;
+}
+
+/* ── Recent messages grid ────────────────────────────────────────────────── */
+
+.servantly-watch__recent {
+	background: var(--servantly-watch-footer);
+	border-top: 1px solid rgba(255, 255, 255, .07);
+	padding: 48px 24px 64px;
+}
+
+.servantly-watch__recent-inner {
+	max-width: 960px;
+	margin: 0 auto;
+}
+
+.servantly-watch__recent-heading {
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: .12em;
+	text-transform: uppercase;
+	color: var(--servantly-gold);
+	margin: 0 0 28px;
+	padding-bottom: 14px;
+	border-bottom: 2px solid color-mix(in srgb, var(--servantly-gold) 25%, transparent);
+}
+
+.servantly-watch__grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 24px;
+}
+
+/* ── Watch card ──────────────────────────────────────────────────────────── */
+
+.servantly-watch-card {
+	background: var(--servantly-watch-surface);
+	border-radius: 8px;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	transition: transform .2s, box-shadow .2s;
+	outline: 2px solid transparent;
+}
+
+.servantly-watch-card:hover {
+	transform: translateY(-3px);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+}
+
+.servantly-watch-card--active {
+	outline-color: var(--servantly-gold);
+}
+
+/* Thumbnail button */
+.servantly-watch-card__thumb-btn {
+	position: relative;
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	background: #000;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	overflow: hidden;
+}
+
+.servantly-watch-card__img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	transition: transform .3s;
+}
+
+.servantly-watch-card__img--placeholder {
+	background: var(--servantly-watch-panel);
+}
+
+.servantly-watch-card__thumb-btn:hover .servantly-watch-card__img {
+	transform: scale(1.04);
+}
+
+.servantly-watch-card__play {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, .35);
+	color: #fff;
+	opacity: 0;
+	transition: opacity .2s;
+}
+
+.servantly-watch-card__play svg {
+	filter: drop-shadow(0 2px 6px rgba(0,0,0,.6));
+}
+
+.servantly-watch-card__thumb-btn:hover .servantly-watch-card__play,
+.servantly-watch-card--active .servantly-watch-card__play {
+	opacity: 1;
+}
+
+.servantly-watch-card--active .servantly-watch-card__play {
+	background: color-mix(in srgb, var(--servantly-gold) 40%, transparent);
+	color: #fff;
+}
+
+/* Card body */
+.servantly-watch-card__body {
+	padding: 14px 16px 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	flex: 1;
+}
+
+.servantly-watch-card__title {
+	font-size: .9rem;
+	font-weight: 600;
+	line-height: 1.35;
+	color: #f0f0f0;
+	margin: 0;
+}
+
+.servantly-watch-card__title a {
+	color: inherit;
+	text-decoration: none;
+	transition: color .18s;
+}
+
+.servantly-watch-card__title a:hover {
+	color: var(--servantly-gold);
+}
+
+.servantly-watch-card__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	font-size: .72rem;
+	color: rgba(255, 255, 255, .45);
+	margin: 0;
+}
+
+.servantly-watch-card__speaker {
+	font-weight: 600;
+	color: rgba(255, 255, 255, .6);
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+	.servantly-watch__grid {
+		grid-template-columns: repeat(2, 1fr);
+		gap: 16px;
+	}
+}
+
+@media (max-width: 480px) {
+	.servantly-watch__stage {
+		padding: 24px 16px 0;
+	}
+
+	.servantly-watch__grid {
+		grid-template-columns: 1fr;
+	}
+
+	.servantly-watch__recent {
+		padding: 32px 16px 48px;
+	}
+}
+
