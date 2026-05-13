@@ -198,6 +198,62 @@ class SERVANTLY_SI_Admin {
 			'servantly_si_palette'
 		);
 
+		// ── Archive Page Labels section ───────────────────────────────────────
+		add_settings_section(
+			'servantly_si_archive_labels',
+			__( 'Archive Page Labels', 'servantly-sermon-importer' ),
+			array( $this, 'render_archive_labels_section_intro' ),
+			self::OPTION_NAME
+		);
+
+		add_settings_field(
+			'sermon_details_label',
+			__( 'Item Details Button Label', 'servantly-sermon-importer' ),
+			array( $this, 'render_sermon_details_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_archive_labels'
+		);
+
+		add_settings_field(
+			'most_recent_heading',
+			__( 'Recent Items Heading', 'servantly-sermon-importer' ),
+			array( $this, 'render_most_recent_heading_field' ),
+			self::OPTION_NAME,
+			'servantly_si_archive_labels'
+		);
+
+		add_settings_field(
+			'library_heading',
+			__( 'Library Section Heading', 'servantly-sermon-importer' ),
+			array( $this, 'render_library_heading_field' ),
+			self::OPTION_NAME,
+			'servantly_si_archive_labels'
+		);
+
+		add_settings_field(
+			'sort_name_label',
+			__( 'Sort by Name Option', 'servantly-sermon-importer' ),
+			array( $this, 'render_sort_name_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_archive_labels'
+		);
+
+		add_settings_field(
+			'no_results_label',
+			__( 'No Results Message', 'servantly-sermon-importer' ),
+			array( $this, 'render_no_results_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_archive_labels'
+		);
+
+		add_settings_field(
+			'load_error_label',
+			__( 'Load Error Message', 'servantly-sermon-importer' ),
+			array( $this, 'render_load_error_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_archive_labels'
+		);
+
 		// ── Download Buttons section ─────────────────────────────────────────
 		add_settings_section(
 			'servantly_si_resources',
@@ -226,6 +282,22 @@ class SERVANTLY_SI_Admin {
 			'resource_transcript_label',
 			__( 'Transcript Button Label', 'servantly-sermon-importer' ),
 			array( $this, 'render_resource_transcript_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_resources'
+		);
+
+		add_settings_field(
+			'load_more_label',
+			__( 'Load More Button Label', 'servantly-sermon-importer' ),
+			array( $this, 'render_load_more_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_resources'
+		);
+
+		add_settings_field(
+			'all_sermons_label',
+			__( 'All Sermons Button Label', 'servantly-sermon-importer' ),
+			array( $this, 'render_all_sermons_label_field' ),
 			self::OPTION_NAME,
 			'servantly_si_resources'
 		);
@@ -516,8 +588,8 @@ class SERVANTLY_SI_Admin {
 			}
 		}
 
-		// Download button labels and style.
-		foreach ( array( 'resource_mp3_label', 'resource_notes_label', 'resource_transcript_label' ) as $label_key ) {
+		// All configurable label strings.
+		foreach ( array( 'resource_mp3_label', 'resource_notes_label', 'resource_transcript_label', 'load_more_label', 'all_sermons_label', 'sermon_details_label', 'most_recent_heading', 'library_heading', 'sort_name_label', 'no_results_label', 'load_error_label' ) as $label_key ) {
 			if ( isset( $input[ $label_key ] ) ) {
 				$safe[ $label_key ] = sanitize_text_field( $input[ $label_key ] );
 			}
@@ -1938,6 +2010,121 @@ class SERVANTLY_SI_Admin {
 	}
 
 	// -------------------------------------------------------------------------
+	// Archive Page Labels settings render callbacks
+	// -------------------------------------------------------------------------
+
+	/** Intro description for the Archive Page Labels section. */
+	public function render_archive_labels_section_intro(): void {
+		?>
+		<p class="description" style="max-width:46rem;">
+			<?php esc_html_e( 'Customize every user-facing label on the sermon archive page. Leave any field blank to keep the built-in default.', 'servantly-sermon-importer' ); ?>
+		</p>
+		<?php
+	}
+
+	/** "Sermon Details" button on the archive page hero. */
+	public function render_sermon_details_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['sermon_details_label'] ) ? (string) $opts['sermon_details_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_sermon_details_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[sermon_details_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Sermon Details', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Sermon Details" — the outline button on the archive hero.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** "Most Recent Sermons" section heading. */
+	public function render_most_recent_heading_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['most_recent_heading'] ) ? (string) $opts['most_recent_heading'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_most_recent_heading"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[most_recent_heading]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Most Recent Sermons', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Most Recent Sermons" — heading above the recent strip.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** "Teaching Library" section heading. */
+	public function render_library_heading_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['library_heading'] ) ? (string) $opts['library_heading'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_library_heading"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[library_heading]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Teaching Library', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Teaching Library" — heading above the filter and grid area.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** "Sermon Name (A–Z)" sort dropdown option. */
+	public function render_sort_name_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['sort_name_label'] ) ? (string) $opts['sort_name_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_sort_name_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[sort_name_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Sermon Name (A–Z)', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Sermon Name (A–Z)" — the alphabetical sort option in the filter bar.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** "No sermons found" empty-state message. */
+	public function render_no_results_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['no_results_label'] ) ? (string) $opts['no_results_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_no_results_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[no_results_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="large-text"
+			placeholder="<?php esc_attr_e( 'No sermons found. Try adjusting your filters.', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "No sermons found. Try adjusting your filters." — shown when filters return no results.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** "Could not load sermons" JS error message. */
+	public function render_load_error_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['load_error_label'] ) ? (string) $opts['load_error_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_load_error_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[load_error_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="large-text"
+			placeholder="<?php esc_attr_e( 'Could not load sermons. Please try again.', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Could not load sermons. Please try again." — shown when the archive page fails to load results.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	// -------------------------------------------------------------------------
 	// Download Buttons settings render callbacks
 	// -------------------------------------------------------------------------
 
@@ -1998,6 +2185,40 @@ class SERVANTLY_SI_Admin {
 			placeholder="<?php esc_attr_e( 'Sermon Transcript', 'servantly-sermon-importer' ); ?>"
 		/>
 		<p class="description"><?php esc_html_e( 'Default: "Sermon Transcript"', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** Load More button label field. */
+	public function render_load_more_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['load_more_label'] ) ? (string) $opts['load_more_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_load_more_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[load_more_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Load More Sermons', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Load More Sermons" — shown on the sermon archive page.', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** All Sermons button label field. */
+	public function render_all_sermons_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['all_sermons_label'] ) ? (string) $opts['all_sermons_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_all_sermons_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[all_sermons_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'All Sermons', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "All Sermons" — shown in the Latest Sermon hero shortcode.', 'servantly-sermon-importer' ); ?></p>
 		<?php
 	}
 

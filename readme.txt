@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.0.3 =
+* Feature: All public-facing text on the archive page is now configurable via Settings — including the "Load More" button, "All Sermons" button, "Sermon Details" button, "Most Recent Sermons" heading, "Teaching Library" heading, sort option label, no-results message, and load error message. Enables use of the plugin for any content type beyond sermons.
+
 = 2.0.2 =
 * Fix: Resources button arrow no longer overflows outside the button boundary on the Manage Sermons admin table.
 * Fix: Resources expandable row now opens correctly when the toggle button is clicked.
@@ -309,6 +312,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.0.3 =
+All archive page labels are now fully customizable in Settings. Recommended for anyone using the plugin for non-sermon content.
 
 = 2.0.2 =
 Fixes the Resources button display and toggle on the Manage Sermons screen.

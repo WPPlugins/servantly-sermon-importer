@@ -100,8 +100,9 @@ class SERVANTLY_SI_Shortcode {
 	 * @return string HTML output.
 	 */
 	public function render( $atts ): string {
-		$opts        = get_option( 'servantly_si_options', array() );
-		$saved_label = ! empty( $opts['hero_label'] ) ? $opts['hero_label'] : __( 'The Message', 'servantly-sermon-importer' );
+		$opts              = get_option( 'servantly_si_options', array() );
+		$saved_label       = ! empty( $opts['hero_label'] ) ? $opts['hero_label'] : __( 'The Message', 'servantly-sermon-importer' );
+		$all_sermons_label = ! empty( $opts['all_sermons_label'] ) ? $opts['all_sermons_label'] : __( 'All Sermons', 'servantly-sermon-importer' );
 
 		$watch_default = class_exists( 'SERVANTLY_SI_Watch' )
 			? SERVANTLY_SI_Watch::resolve_watch_url( is_array( $opts ) ? $opts : array() )
@@ -237,7 +238,7 @@ class SERVANTLY_SI_Shortcode {
 
 					<a href="<?php echo esc_url( $atts['sermons_url'] ); ?>" class="servantly-btn servantly-btn--outline">
 						<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-						<?php esc_html_e( 'All Sermons', 'servantly-sermon-importer' ); ?>
+						<?php echo esc_html( $all_sermons_label ); ?>
 					</a>
 				</div>
 

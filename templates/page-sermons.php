@@ -17,6 +17,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 function servantly_si_render_page_sermons_template(): void {
 	get_header();
 
+	$_si_opts                = get_option( 'servantly_si_options', array() );
+	$_si_load_more_label     = ! empty( $_si_opts['load_more_label'] )
+		? (string) $_si_opts['load_more_label']
+		: __( 'Load More Sermons', 'servantly-sermon-importer' );
+	$_si_hero_eyebrow        = ! empty( $_si_opts['hero_label'] )
+		? (string) $_si_opts['hero_label']
+		: __( 'The Message', 'servantly-sermon-importer' );
+	$_si_details_label       = ! empty( $_si_opts['sermon_details_label'] )
+		? (string) $_si_opts['sermon_details_label']
+		: __( 'Sermon Details', 'servantly-sermon-importer' );
+	$_si_most_recent_heading = ! empty( $_si_opts['most_recent_heading'] )
+		? (string) $_si_opts['most_recent_heading']
+		: __( 'Most Recent Sermons', 'servantly-sermon-importer' );
+	$_si_library_heading     = ! empty( $_si_opts['library_heading'] )
+		? (string) $_si_opts['library_heading']
+		: __( 'Teaching Library', 'servantly-sermon-importer' );
+	$_si_sort_name_label     = ! empty( $_si_opts['sort_name_label'] )
+		? (string) $_si_opts['sort_name_label']
+		: __( 'Sermon Name (A–Z)', 'servantly-sermon-importer' );
+	$_si_no_results_label    = ! empty( $_si_opts['no_results_label'] )
+		? (string) $_si_opts['no_results_label']
+		: __( 'No sermons found. Try adjusting your filters.', 'servantly-sermon-importer' );
+
 	// Fetch the latest sermon for the hero.
 	$hero_query = new WP_Query(
 		array(
@@ -61,7 +84,7 @@ function servantly_si_render_page_sermons_template(): void {
 	>
 		<div class="servantly-hero__overlay"></div>
 		<div class="servantly-hero__content">
-			<p class="servantly-hero__eyebrow"><?php esc_html_e( 'The Message', 'servantly-sermon-importer' ); ?></p>
+			<p class="servantly-hero__eyebrow"><?php echo esc_html( $_si_hero_eyebrow ); ?></p>
 			<?php if ( $hero_scripture ) : ?>
 				<p class="servantly-hero__scripture"><?php echo esc_html( $hero_scripture ); ?></p>
 			<?php endif; ?>
@@ -86,7 +109,7 @@ function servantly_si_render_page_sermons_template(): void {
 					</a>
 				<?php endif; ?>
 				<a href="<?php echo esc_url( get_permalink( $hero_post ) ); ?>" class="servantly-btn servantly-btn--outline">
-					<?php esc_html_e( 'Sermon Details', 'servantly-sermon-importer' ); ?>
+					<?php echo esc_html( $_si_details_label ); ?>
 				</a>
 			</div>
 		</div>
@@ -97,7 +120,7 @@ function servantly_si_render_page_sermons_template(): void {
 	<?php if ( $recent_query->have_posts() ) : ?>
 	<section class="servantly-recent" aria-label="<?php esc_attr_e( 'Most recent sermons', 'servantly-sermon-importer' ); ?>">
 		<div class="servantly-recent__inner">
-			<h2 class="servantly-recent__heading"><?php esc_html_e( 'Most Recent Sermons', 'servantly-sermon-importer' ); ?></h2>
+			<h2 class="servantly-recent__heading"><?php echo esc_html( $_si_most_recent_heading ); ?></h2>
 			<div class="servantly-recent__track">
 				<?php
 				foreach ( $recent_query->posts as $recent_post ) {
@@ -139,7 +162,7 @@ function servantly_si_render_page_sermons_template(): void {
 	<!-- ══════════════════════════ TEACHING LIBRARY ═══════════════════════ -->
 	<section class="servantly-library" aria-label="<?php esc_attr_e( 'Teaching library', 'servantly-sermon-importer' ); ?>">
 		<div class="servantly-library__inner">
-			<h2 class="servantly-library__heading"><?php esc_html_e( 'Teaching Library', 'servantly-sermon-importer' ); ?></h2>
+			<h2 class="servantly-library__heading"><?php echo esc_html( $_si_library_heading ); ?></h2>
 
 			<!-- Filter bar -->
 			<div class="servantly-filters" role="search" aria-label="<?php esc_attr_e( 'Filter sermons', 'servantly-sermon-importer' ); ?>">
@@ -162,7 +185,7 @@ function servantly_si_render_page_sermons_template(): void {
 				<select id="servantly-filter-sort" class="servantly-filter__select servantly-filter__select--sort" aria-label="<?php esc_attr_e( 'Sort sermons', 'servantly-sermon-importer' ); ?>">
 					<option value="date_desc"><?php esc_html_e( 'Date (Newest First)', 'servantly-sermon-importer' ); ?></option>
 					<option value="date_asc"><?php esc_html_e( 'Date (Oldest First)', 'servantly-sermon-importer' ); ?></option>
-					<option value="title_asc"><?php esc_html_e( 'Sermon Name (A–Z)', 'servantly-sermon-importer' ); ?></option>
+					<option value="title_asc"><?php echo esc_html( $_si_sort_name_label ); ?></option>
 				</select>
 			</div>
 
@@ -176,10 +199,10 @@ function servantly_si_render_page_sermons_template(): void {
 			<!-- Load more -->
 			<div class="servantly-loadmore-wrap">
 				<button id="servantly-load-more" class="servantly-btn servantly-btn--outline" hidden>
-					<?php esc_html_e( 'Load More Sermons', 'servantly-sermon-importer' ); ?>
+					<?php echo esc_html( $_si_load_more_label ); ?>
 				</button>
 				<p id="servantly-no-results" class="servantly-no-results" hidden>
-					<?php esc_html_e( 'No sermons found. Try adjusting your filters.', 'servantly-sermon-importer' ); ?>
+					<?php echo esc_html( $_si_no_results_label ); ?>
 				</p>
 			</div>
 		</div>

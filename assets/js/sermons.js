@@ -159,7 +159,7 @@
 				loadMore.hidden = currentPage > totalPages;
 			}
 		} catch ( e ) {
-			grid.innerHTML = '<p class="servantly-sermons__grid-error">Could not load sermons. Please try again.</p>';
+			grid.innerHTML = '<p class="servantly-sermons__grid-error">' + ( window.servantlySermons && window.servantlySermons.loadErrorLabel ? window.servantlySermons.loadErrorLabel : 'Could not load sermons. Please try again.' ) + '</p>';
 		} finally {
 			isLoading = false;
 			grid.setAttribute( 'aria-busy', 'false' );

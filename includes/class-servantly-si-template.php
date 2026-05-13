@@ -233,12 +233,16 @@ class SERVANTLY_SI_Template {
 				true
 			);
 
+			$_si_opts = get_option( 'servantly_si_options', array() );
 			wp_localize_script(
 				'servantlySermons',
 				'servantlySermons',
 				array(
-					'restUrl' => esc_url_raw( rest_url( 'servantly-si/v1' ) ),
-					'nonce'   => wp_create_nonce( 'wp_rest' ),
+					'restUrl'        => esc_url_raw( rest_url( 'servantly-si/v1' ) ),
+					'nonce'          => wp_create_nonce( 'wp_rest' ),
+					'loadErrorLabel' => ! empty( $_si_opts['load_error_label'] )
+						? (string) $_si_opts['load_error_label']
+						: __( 'Could not load sermons. Please try again.', 'servantly-sermon-importer' ),
 				)
 			);
 		}
