@@ -197,6 +197,46 @@ class SERVANTLY_SI_Admin {
 			self::OPTION_NAME,
 			'servantly_si_palette'
 		);
+
+		// ── Download Buttons section ─────────────────────────────────────────
+		add_settings_section(
+			'servantly_si_resources',
+			__( 'Download Buttons', 'servantly-sermon-importer' ),
+			array( $this, 'render_resources_section_intro' ),
+			self::OPTION_NAME
+		);
+
+		add_settings_field(
+			'resource_mp3_label',
+			__( 'MP3 Button Label', 'servantly-sermon-importer' ),
+			array( $this, 'render_resource_mp3_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_resources'
+		);
+
+		add_settings_field(
+			'resource_notes_label',
+			__( 'Sermon Notes Button Label', 'servantly-sermon-importer' ),
+			array( $this, 'render_resource_notes_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_resources'
+		);
+
+		add_settings_field(
+			'resource_transcript_label',
+			__( 'Transcript Button Label', 'servantly-sermon-importer' ),
+			array( $this, 'render_resource_transcript_label_field' ),
+			self::OPTION_NAME,
+			'servantly_si_resources'
+		);
+
+		add_settings_field(
+			'resource_btn_style',
+			__( 'Button Style', 'servantly-sermon-importer' ),
+			array( $this, 'render_resource_btn_style_field' ),
+			self::OPTION_NAME,
+			'servantly_si_resources'
+		);
 	}
 
 	/**
@@ -259,6 +299,12 @@ class SERVANTLY_SI_Admin {
 				: array( 'sermon_title', 'scripture', 'speaker', 'ignore' ),
 			'watch_page_url'                    => $existing['watch_page_url'] ?? '',
 			'watch_live_chat_enabled'           => $existing['watch_live_chat_enabled'] ?? '1',
+			'resource_mp3_label'                => $existing['resource_mp3_label'] ?? '',
+			'resource_notes_label'              => $existing['resource_notes_label'] ?? '',
+			'resource_transcript_label'         => $existing['resource_transcript_label'] ?? '',
+			'resource_btn_style'                => $existing['resource_btn_style'] ?? 'navy',
+			'resource_btn_custom_bg'            => $existing['resource_btn_custom_bg'] ?? '#1a2744',
+			'resource_btn_custom_text'          => $existing['resource_btn_custom_text'] ?? '#ffffff',
 		);
 
 		if ( ! is_array( $input ) ) {
@@ -470,6 +516,34 @@ class SERVANTLY_SI_Admin {
 			}
 		}
 
+		// Download button labels and style.
+		foreach ( array( 'resource_mp3_label', 'resource_notes_label', 'resource_transcript_label' ) as $label_key ) {
+			if ( isset( $input[ $label_key ] ) ) {
+				$safe[ $label_key ] = sanitize_text_field( $input[ $label_key ] );
+			}
+		}
+
+		if ( isset( $input['resource_btn_style'] ) ) {
+			$style = sanitize_key( (string) $input['resource_btn_style'] );
+			if ( in_array( $style, array( 'navy', 'gold', 'secondary', 'custom' ), true ) ) {
+				$safe['resource_btn_style'] = $style;
+			}
+		}
+
+		if ( isset( $input['resource_btn_custom_bg'] ) ) {
+			$c = sanitize_hex_color( $input['resource_btn_custom_bg'] );
+			if ( $c ) {
+				$safe['resource_btn_custom_bg'] = $c;
+			}
+		}
+
+		if ( isset( $input['resource_btn_custom_text'] ) ) {
+			$c = sanitize_hex_color( $input['resource_btn_custom_text'] );
+			if ( $c ) {
+				$safe['resource_btn_custom_text'] = $c;
+			}
+		}
+
 		// Re-sync the cron schedule after options are saved.
 		if ( class_exists( 'SERVANTLY_SI_Scheduler' ) ) {
 			( new SERVANTLY_SI_Scheduler(
@@ -520,6 +594,12 @@ class SERVANTLY_SI_Admin {
 				'title_map_segment_count'           => 4,
 				'title_map_slots'                   => array( 'sermon_title', 'scripture', 'speaker', 'ignore' ),
 				'watch_page_url'                    => '',
+				'resource_mp3_label'                => '',
+				'resource_notes_label'              => '',
+				'resource_transcript_label'         => '',
+				'resource_btn_style'                => 'navy',
+				'resource_btn_custom_bg'            => '#1a2744',
+				'resource_btn_custom_text'          => '#ffffff',
 			)
 		);
 	}
@@ -598,7 +678,7 @@ class SERVANTLY_SI_Admin {
 				'speakers' => ! is_wp_error( $all_speakers ) ? wp_list_pluck( $all_speakers, 'name' ) : array(),
 				'series'   => ! is_wp_error( $all_series ) ? wp_list_pluck( $all_series, 'name' ) : array(),
 				'strings'  => array(
-					'saving'           => __( 'Saving\u2026', 'servantly-sermon-importer' ),
+					'saving'           => __( 'Saving…', 'servantly-sermon-importer' ),
 					'saved'            => __( 'Saved ✓', 'servantly-sermon-importer' ),
 					'save'             => __( 'Save', 'servantly-sermon-importer' ),
 					'error'            => __( 'Error', 'servantly-sermon-importer' ),
@@ -611,13 +691,23 @@ class SERVANTLY_SI_Admin {
 					'useThisImage'     => __( 'Use this image', 'servantly-sermon-importer' ),
 					'thumbnailUpdated' => __( 'Thumbnail updated.', 'servantly-sermon-importer' ),
 					'saveFailed'       => __( 'Save failed.', 'servantly-sermon-importer' ),
-					'savingDesc'       => __( 'Saving\u2026', 'servantly-sermon-importer' ),
+					'savingDesc'       => __( 'Saving…', 'servantly-sermon-importer' ),
 					'saveDescription'  => __( 'Save Description', 'servantly-sermon-importer' ),
 					'savedDesc'        => __( '✓ Saved', 'servantly-sermon-importer' ),
 					'errorDesc'        => __( '✗ Error', 'servantly-sermon-importer' ),
+					'saveResources'    => __( 'Save Resources', 'servantly-sermon-importer' ),
+					'savingRes'        => __( 'Saving…', 'servantly-sermon-importer' ),
+					'savedRes'         => __( '✓ Saved', 'servantly-sermon-importer' ),
+					'errorRes'         => __( '✗ Error', 'servantly-sermon-importer' ),
+					'chooseAudio'      => __( 'Choose Audio File', 'servantly-sermon-importer' ),
+					'useThisAudio'     => __( 'Use this file', 'servantly-sermon-importer' ),
+					'noFileSelected'   => __( '(no file selected)', 'servantly-sermon-importer' ),
 				),
 			)
 		);
+
+		// Media library needed for both thumbnail picker (existing) and MP3 picker (new).
+		wp_enqueue_media();
 
 		wp_enqueue_script(
 			'servantly-si-admin-settings',
@@ -870,7 +960,7 @@ class SERVANTLY_SI_Admin {
 
 		// Description is a textarea — sanitize as text area, not single-line.
 		if ( isset( $_POST['description'] ) ) {
-			$desc = sanitize_textarea_field( wp_unslash( $_POST['description'] ) );
+			$desc = wp_kses_post( wp_unslash( $_POST['description'] ) );
 			if ( '' === $desc ) {
 				delete_post_meta( $post_id, 'sermon_description' );
 			} else {
@@ -904,6 +994,67 @@ class SERVANTLY_SI_Admin {
 				delete_post_meta( $post_id, '_sermon_hidden' );
 			} else {
 				update_post_meta( $post_id, '_sermon_hidden', '1' );
+			}
+		}
+
+		// ── Download resource fields ─────────────────────────────────────────
+		$resource_checkboxes = array(
+			'mp3_enabled'        => 'sermon_mp3_enabled',
+			'notes_enabled'      => 'sermon_notes_enabled',
+			'transcript_enabled' => 'sermon_transcript_enabled',
+		);
+		foreach ( $resource_checkboxes as $field => $meta_key ) {
+			if ( array_key_exists( $field, $_POST ) ) {
+				$val = '1' === sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) ? '1' : '';
+				if ( '' === $val ) {
+					delete_post_meta( $post_id, $meta_key );
+				} else {
+					update_post_meta( $post_id, $meta_key, '1' );
+				}
+			}
+		}
+
+		$resource_url_fields = array(
+			'mp3_url'            => 'sermon_mp3_url',
+			'notes_pdf_url'      => 'sermon_notes_pdf_url',
+			'transcript_pdf_url' => 'sermon_transcript_pdf_url',
+		);
+		foreach ( $resource_url_fields as $field => $meta_key ) {
+			if ( array_key_exists( $field, $_POST ) ) {
+				$url = esc_url_raw( wp_unslash( $_POST[ $field ] ) );
+				if ( '' === $url ) {
+					delete_post_meta( $post_id, $meta_key );
+				} else {
+					update_post_meta( $post_id, $meta_key, $url );
+				}
+			}
+		}
+
+		$resource_type_fields = array(
+			'notes_type'      => 'sermon_notes_type',
+			'transcript_type' => 'sermon_transcript_type',
+		);
+		foreach ( $resource_type_fields as $field => $meta_key ) {
+			if ( array_key_exists( $field, $_POST ) ) {
+				$type = in_array( wp_unslash( $_POST[ $field ] ), array( 'pdf', 'html' ), true )
+					? sanitize_key( wp_unslash( $_POST[ $field ] ) )
+					: 'pdf';
+				update_post_meta( $post_id, $meta_key, $type );
+			}
+		}
+
+		$resource_html_fields = array(
+			'notes_html'      => 'sermon_notes_html',
+			'transcript_html' => 'sermon_transcript_html',
+		);
+		foreach ( $resource_html_fields as $field => $meta_key ) {
+			if ( array_key_exists( $field, $_POST ) ) {
+				$html = wp_kses_post( wp_unslash( $_POST[ $field ] ) );
+				if ( '' === $html ) {
+					delete_post_meta( $post_id, $meta_key );
+				} else {
+					update_post_meta( $post_id, $meta_key, $html );
+				}
 			}
 		}
 
@@ -1783,6 +1934,123 @@ class SERVANTLY_SI_Admin {
 				</tbody>
 			</table>
 		</div>
+		<?php
+	}
+
+	// -------------------------------------------------------------------------
+	// Download Buttons settings render callbacks
+	// -------------------------------------------------------------------------
+
+	/** Intro description for the Download Buttons section. */
+	public function render_resources_section_intro(): void {
+		?>
+		<p class="description" style="max-width:46rem;">
+			<?php esc_html_e( 'These labels appear on the download buttons shown on every single sermon page. Leave a label blank to use the built-in default. Enable individual buttons per sermon from the Manage Sermons tab.', 'servantly-sermon-importer' ); ?>
+		</p>
+		<?php
+	}
+
+	/** MP3 button label field. */
+	public function render_resource_mp3_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['resource_mp3_label'] ) ? (string) $opts['resource_mp3_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_resource_mp3_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[resource_mp3_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Download Sermon MP3', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Download Sermon MP3"', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** Notes button label field. */
+	public function render_resource_notes_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['resource_notes_label'] ) ? (string) $opts['resource_notes_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_resource_notes_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[resource_notes_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Sermon Notes', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Sermon Notes"', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** Transcript button label field. */
+	public function render_resource_transcript_label_field(): void {
+		$opts = $this->get_options();
+		$val  = isset( $opts['resource_transcript_label'] ) ? (string) $opts['resource_transcript_label'] : '';
+		?>
+		<input
+			type="text"
+			id="servantly_si_resource_transcript_label"
+			name="<?php echo esc_attr( self::OPTION_NAME ); ?>[resource_transcript_label]"
+			value="<?php echo esc_attr( $val ); ?>"
+			class="regular-text"
+			placeholder="<?php esc_attr_e( 'Sermon Transcript', 'servantly-sermon-importer' ); ?>"
+		/>
+		<p class="description"><?php esc_html_e( 'Default: "Sermon Transcript"', 'servantly-sermon-importer' ); ?></p>
+		<?php
+	}
+
+	/** Button style select + custom color pickers. */
+	public function render_resource_btn_style_field(): void {
+		$opts    = $this->get_options();
+		$style   = isset( $opts['resource_btn_style'] ) ? (string) $opts['resource_btn_style'] : 'navy';
+		$cust_bg = isset( $opts['resource_btn_custom_bg'] ) ? (string) $opts['resource_btn_custom_bg'] : '#1a2744';
+		$cust_fg = isset( $opts['resource_btn_custom_text'] ) ? (string) $opts['resource_btn_custom_text'] : '#ffffff';
+		$base    = self::OPTION_NAME;
+		$styles  = array(
+			'navy'      => __( 'Navy (dark blue — matches hero)', 'servantly-sermon-importer' ),
+			'gold'      => __( 'Gold (primary accent)', 'servantly-sermon-importer' ),
+			'secondary' => __( 'Green (secondary accent)', 'servantly-sermon-importer' ),
+			'custom'    => __( 'Custom color', 'servantly-sermon-importer' ),
+		);
+		?>
+		<select
+			id="servantly_si_resource_btn_style"
+			name="<?php echo esc_attr( $base ); ?>[resource_btn_style]"
+			onchange="document.getElementById('servantly-si-res-custom-colors').style.display=this.value==='custom'?'flex':'none';"
+		>
+			<?php foreach ( $styles as $val => $label ) : ?>
+				<option value="<?php echo esc_attr( $val ); ?>" <?php selected( $style, $val ); ?>><?php echo esc_html( $label ); ?></option>
+			<?php endforeach; ?>
+		</select>
+
+		<div
+			id="servantly-si-res-custom-colors"
+			style="margin-top:12px;display:<?php echo 'custom' === $style ? 'flex' : 'none'; ?>;align-items:center;gap:20px;flex-wrap:wrap;"
+		>
+			<label style="display:flex;align-items:center;gap:8px;">
+				<?php esc_html_e( 'Background:', 'servantly-sermon-importer' ); ?>
+				<input
+					type="color"
+					name="<?php echo esc_attr( $base ); ?>[resource_btn_custom_bg]"
+					value="<?php echo esc_attr( $cust_bg ); ?>"
+					style="width:44px;height:36px;padding:2px;border:1px solid #8c8f94;border-radius:4px;cursor:pointer;"
+				/>
+			</label>
+			<label style="display:flex;align-items:center;gap:8px;">
+				<?php esc_html_e( 'Text:', 'servantly-sermon-importer' ); ?>
+				<input
+					type="color"
+					name="<?php echo esc_attr( $base ); ?>[resource_btn_custom_text]"
+					value="<?php echo esc_attr( $cust_fg ); ?>"
+					style="width:44px;height:36px;padding:2px;border:1px solid #8c8f94;border-radius:4px;cursor:pointer;"
+				/>
+			</label>
+		</div>
+		<p class="description" style="margin-top:8px;">
+			<?php esc_html_e( 'All three download buttons share this style. Colors reference the palette chosen above.', 'servantly-sermon-importer' ); ?>
+		</p>
 		<?php
 	}
 

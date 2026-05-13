@@ -7,7 +7,7 @@
  * Plugin Name:       Servantly Sermon Archive with YouTube Import and Live Detection
  * Plugin URI:        https://servantly.org
  * Description:       Pulls videos from the YouTube channel you connect (any church or ministry) and imports them as standard WordPress posts in the Sermons category, with custom taxonomies compatible with Search & Filter.
- * Version:           2.0.1
+ * Version:           2.0.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            WhoKnew.io
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SERVANTLY_SI_VERSION', '2.0.1' );
+define( 'SERVANTLY_SI_VERSION', '2.0.2' );
 define( 'SERVANTLY_SI_FILE', __FILE__ );
 define( 'SERVANTLY_SI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SERVANTLY_SI_URL', plugin_dir_url( __FILE__ ) );
@@ -127,6 +127,15 @@ function servantly_si_register_meta(): void {
 		'sermon_scripture',
 		'sermon_thumbnail',
 		'sermon_embed_url',
+		// Download resource fields.
+		'sermon_mp3_enabled',
+		'sermon_mp3_url',
+		'sermon_notes_enabled',
+		'sermon_notes_type',
+		'sermon_notes_pdf_url',
+		'sermon_transcript_enabled',
+		'sermon_transcript_type',
+		'sermon_transcript_pdf_url',
 	);
 
 	foreach ( $string_fields as $key ) {
@@ -138,6 +147,23 @@ function servantly_si_register_meta(): void {
 				'single'            => true,
 				'show_in_rest'      => true,
 				'sanitize_callback' => 'sanitize_text_field',
+				'auth_callback'     => function () {
+					return current_user_can( 'edit_posts' );
+				},
+			)
+		);
+	}
+
+	// HTML/text fields — sanitize but allow HTML tags.
+	foreach ( array( 'sermon_description', 'sermon_notes_html', 'sermon_transcript_html' ) as $html_key ) {
+		register_post_meta(
+			'post',
+			$html_key,
+			array(
+				'type'              => 'string',
+				'single'            => true,
+				'show_in_rest'      => true,
+				'sanitize_callback' => 'wp_kses_post',
 				'auth_callback'     => function () {
 					return current_user_can( 'edit_posts' );
 				},

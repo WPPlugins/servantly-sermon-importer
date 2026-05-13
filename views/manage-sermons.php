@@ -25,6 +25,10 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 	$total_pages   = $results['pages'];
 	$total_sermons = $results['total'];
 	$ajax_nonce    = $admin->save_sermon_nonce();
+	$si_opts       = get_option( 'servantly_si_options', array() );
+	$lbl_mp3       = ! empty( $si_opts['resource_mp3_label'] ) ? $si_opts['resource_mp3_label'] : __( 'Download Sermon MP3', 'servantly-sermon-importer' );
+	$lbl_notes     = ! empty( $si_opts['resource_notes_label'] ) ? $si_opts['resource_notes_label'] : __( 'Sermon Notes', 'servantly-sermon-importer' );
+	$lbl_trans     = ! empty( $si_opts['resource_transcript_label'] ) ? $si_opts['resource_transcript_label'] : __( 'Sermon Transcript', 'servantly-sermon-importer' );
 	$all_speakers  = get_terms(
 		array(
 			'taxonomy'   => 'servantly_si_sermon_speaker',
@@ -114,14 +118,24 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 			$series_terms  = wp_get_object_terms( $sermon_post_id, 'servantly_si_sermon_series', array( 'fields' => 'names' ) );
 			$tag_objects   = wp_get_post_tags( $sermon_post_id, array( 'fields' => 'names' ) );
 
-			$cur_speaker   = ! is_wp_error( $speaker_terms ) && ! empty( $speaker_terms ) ? $speaker_terms[0] : '';
-			$cur_book      = ! is_wp_error( $book_terms ) && ! empty( $book_terms ) ? $book_terms[0] : '';
-			$cur_series    = ! is_wp_error( $series_terms ) && ! empty( $series_terms ) ? $series_terms[0] : '';
-			$cur_tags      = ! is_wp_error( $tag_objects ) && ! empty( $tag_objects )
+			$cur_speaker       = ! is_wp_error( $speaker_terms ) && ! empty( $speaker_terms ) ? $speaker_terms[0] : '';
+			$cur_book          = ! is_wp_error( $book_terms ) && ! empty( $book_terms ) ? $book_terms[0] : '';
+			$cur_series        = ! is_wp_error( $series_terms ) && ! empty( $series_terms ) ? $series_terms[0] : '';
+			$cur_tags          = ! is_wp_error( $tag_objects ) && ! empty( $tag_objects )
 						? implode( ', ', $tag_objects )
 						: '';
-			$post_date_iso = get_the_date( 'Y-m-d', $sermon_post_id );
-			$post_date_fmt = get_the_date( 'M j, Y', $sermon_post_id );
+			$post_date_iso     = get_the_date( 'Y-m-d', $sermon_post_id );
+			$post_date_fmt     = get_the_date( 'M j, Y', $sermon_post_id );
+			$res_mp3_enabled   = get_post_meta( $sermon_post_id, 'sermon_mp3_enabled', true );
+			$res_mp3_url       = get_post_meta( $sermon_post_id, 'sermon_mp3_url', true );
+			$res_notes_enabled = get_post_meta( $sermon_post_id, 'sermon_notes_enabled', true );
+			$res_notes_type    = get_post_meta( $sermon_post_id, 'sermon_notes_type', true ) ? get_post_meta( $sermon_post_id, 'sermon_notes_type', true ) : 'pdf';
+			$res_notes_pdf     = get_post_meta( $sermon_post_id, 'sermon_notes_pdf_url', true );
+			$res_notes_html    = get_post_meta( $sermon_post_id, 'sermon_notes_html', true );
+			$res_trans_enabled = get_post_meta( $sermon_post_id, 'sermon_transcript_enabled', true );
+			$res_trans_type    = get_post_meta( $sermon_post_id, 'sermon_transcript_type', true ) ? get_post_meta( $sermon_post_id, 'sermon_transcript_type', true ) : 'pdf';
+			$res_trans_pdf     = get_post_meta( $sermon_post_id, 'sermon_transcript_pdf_url', true );
+			$res_trans_html    = get_post_meta( $sermon_post_id, 'sermon_transcript_html', true );
 			?>
 	<tr data-post-id="<?php echo esc_attr( $sermon_post_id ); ?>">
 
@@ -270,14 +284,21 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 				class="button button-primary servantly-si-save-btn"
 				data-post-id="<?php echo esc_attr( $sermon_post_id ); ?>"
 			><?php esc_html_e( 'Save', 'servantly-sermon-importer' ); ?></button>
-			<button
-				type="button"
-				class="button servantly-si-desc-toggle"
-				data-target="desc-<?php echo esc_attr( $sermon_post_id ); ?>"
-				style="margin-top:4px;width:100%;font-size:11px!important;padding:2px 4px!important;height:auto!important;"
-				title="<?php esc_attr_e( 'Edit description', 'servantly-sermon-importer' ); ?>"
-			>Desc ▼</button>
-		</td>
+		<button
+			type="button"
+			class="button servantly-si-desc-toggle"
+			data-target="desc-<?php echo esc_attr( $sermon_post_id ); ?>"
+			style="margin-top:4px;width:100%;font-size:11px!important;padding:2px 4px!important;height:auto!important;"
+			title="<?php esc_attr_e( 'Edit description', 'servantly-sermon-importer' ); ?>"
+		>Desc ▼</button>
+		<button
+			type="button"
+			class="button servantly-si-res-toggle"
+			data-target="res-<?php echo esc_attr( $sermon_post_id ); ?>"
+			style="margin-top:4px;width:100%;font-size:11px!important;padding:2px 4px!important;height:auto!important;"
+			title="<?php esc_attr_e( 'Download buttons (MP3, Notes, Transcript)', 'servantly-sermon-importer' ); ?>"
+		>Files &#x25BC;</button>
+	</td>
 
 	</tr>
 
@@ -302,7 +323,142 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 		</td>
 	</tr>
 
-		<?php endforeach; ?>
+		<!-- Expandable resources row -->
+	<tr id="res-<?php echo esc_attr( $sermon_post_id ); ?>" class="servantly-si-res-row" style="display:none;" data-post-id="<?php echo esc_attr( $sermon_post_id ); ?>">
+		<td colspan="10" style="padding:14px 12px;background:#f0f6fc;border-bottom:2px solid #c3d9f0;">
+
+			<p style="margin:0 0 12px;font-weight:700;font-size:12px;color:#1a2744;">
+				<?php esc_html_e( 'Download Buttons — enable and configure what appears on the sermon page.', 'servantly-sermon-importer' ); ?>
+			</p>
+
+			<!-- ── MP3 ── -->
+			<div class="servantly-si-res-section" style="margin-bottom:16px;padding:12px;background:#fff;border:1px solid #dde4ee;border-radius:6px;">
+				<label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:12px;margin-bottom:8px;cursor:pointer;">
+					<input
+						type="checkbox"
+						class="servantly-si-res-enabled"
+						data-resource="mp3"
+						<?php checked( $res_mp3_enabled, '1' ); ?>
+					>
+					<?php
+					/* translators: %s: admin-configured button label */
+					printf( esc_html__( 'Show "%s" button', 'servantly-sermon-importer' ), esc_html( $lbl_mp3 ) );
+					?>
+				</label>
+				<div class="servantly-si-res-fields servantly-si-res-fields--mp3" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-left:22px;">
+					<button type="button" class="button servantly-si-mp3-pick" data-post-id="<?php echo esc_attr( $sermon_post_id ); ?>">
+						<?php esc_html_e( '↑ Upload / Choose MP3', 'servantly-sermon-importer' ); ?>
+					</button>
+					<span class="servantly-si-mp3-filename" style="font-size:11px;color:#555;font-style:italic;">
+						<?php echo $res_mp3_url ? esc_html( basename( $res_mp3_url ) ) : esc_html__( '(no file selected)', 'servantly-sermon-importer' ); ?>
+					</span>
+					<input type="hidden" class="servantly-si-mp3-url" value="<?php echo esc_attr( $res_mp3_url ); ?>">
+				</div>
+			</div>
+
+			<!-- ── Sermon Notes ── -->
+			<div class="servantly-si-res-section" style="margin-bottom:16px;padding:12px;background:#fff;border:1px solid #dde4ee;border-radius:6px;">
+				<label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:12px;margin-bottom:8px;cursor:pointer;">
+					<input
+						type="checkbox"
+						class="servantly-si-res-enabled"
+						data-resource="notes"
+						<?php checked( $res_notes_enabled, '1' ); ?>
+					>
+					<?php
+					/* translators: %s: admin-configured button label */
+					printf( esc_html__( 'Show "%s" button', 'servantly-sermon-importer' ), esc_html( $lbl_notes ) );
+					?>
+				</label>
+				<div class="servantly-si-res-fields servantly-si-res-fields--notes" style="padding-left:22px;">
+					<div style="margin-bottom:8px;">
+						<label style="font-size:11px;font-weight:600;color:#444;margin-right:8px;"><?php esc_html_e( 'Content type:', 'servantly-sermon-importer' ); ?></label>
+						<select class="servantly-si-res-type" data-resource="notes" style="font-size:12px;">
+							<option value="pdf" <?php selected( $res_notes_type, 'pdf' ); ?>><?php esc_html_e( 'Link to PDF', 'servantly-sermon-importer' ); ?></option>
+							<option value="html" <?php selected( $res_notes_type, 'html' ); ?>><?php esc_html_e( 'HTML / Plain text (opens in drawer)', 'servantly-sermon-importer' ); ?></option>
+						</select>
+					</div>
+				<div class="servantly-si-res-pdf-wrap servantly-si-res-pdf-wrap--notes" style="<?php echo 'html' === $res_notes_type ? 'display:none;' : ''; ?>">
+					<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+						<button type="button" class="button servantly-si-pdf-pick" data-resource="notes">
+							<?php esc_html_e( '↑ Upload / Choose PDF', 'servantly-sermon-importer' ); ?>
+						</button>
+						<span class="servantly-si-pdf-filename" style="font-size:11px;color:#555;font-style:italic;">
+							<?php echo $res_notes_pdf ? esc_html( basename( $res_notes_pdf ) ) : esc_html__( '(no file selected)', 'servantly-sermon-importer' ); ?>
+						</span>
+						<input type="hidden" class="servantly-si-res-pdf-url" data-resource="notes" value="<?php echo esc_attr( $res_notes_pdf ); ?>">
+					</div>
+				</div>
+					<div class="servantly-si-res-html-wrap servantly-si-res-html-wrap--notes" style="<?php echo 'html' !== $res_notes_type ? 'display:none;' : ''; ?>">
+						<label style="display:block;font-size:11px;font-weight:600;color:#444;margin-bottom:4px;"><?php esc_html_e( 'Content (HTML or plain text):', 'servantly-sermon-importer' ); ?></label>
+						<textarea
+							class="servantly-si-res-html"
+							data-resource="notes"
+							rows="7"
+							style="width:100%;box-sizing:border-box;font-size:12px;font-family:monospace;"
+						><?php echo esc_textarea( $res_notes_html ); ?></textarea>
+					</div>
+				</div>
+			</div>
+
+			<!-- ── Transcript ── -->
+			<div class="servantly-si-res-section" style="margin-bottom:16px;padding:12px;background:#fff;border:1px solid #dde4ee;border-radius:6px;">
+				<label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:12px;margin-bottom:8px;cursor:pointer;">
+					<input
+						type="checkbox"
+						class="servantly-si-res-enabled"
+						data-resource="transcript"
+						<?php checked( $res_trans_enabled, '1' ); ?>
+					>
+					<?php
+					/* translators: %s: admin-configured button label */
+					printf( esc_html__( 'Show "%s" button', 'servantly-sermon-importer' ), esc_html( $lbl_trans ) );
+					?>
+				</label>
+				<div class="servantly-si-res-fields servantly-si-res-fields--transcript" style="padding-left:22px;">
+					<div style="margin-bottom:8px;">
+						<label style="font-size:11px;font-weight:600;color:#444;margin-right:8px;"><?php esc_html_e( 'Content type:', 'servantly-sermon-importer' ); ?></label>
+						<select class="servantly-si-res-type" data-resource="transcript" style="font-size:12px;">
+							<option value="pdf" <?php selected( $res_trans_type, 'pdf' ); ?>><?php esc_html_e( 'Link to PDF', 'servantly-sermon-importer' ); ?></option>
+							<option value="html" <?php selected( $res_trans_type, 'html' ); ?>><?php esc_html_e( 'HTML / Plain text (opens in drawer)', 'servantly-sermon-importer' ); ?></option>
+						</select>
+					</div>
+				<div class="servantly-si-res-pdf-wrap servantly-si-res-pdf-wrap--transcript" style="<?php echo 'html' === $res_trans_type ? 'display:none;' : ''; ?>">
+					<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+						<button type="button" class="button servantly-si-pdf-pick" data-resource="transcript">
+							<?php esc_html_e( '↑ Upload / Choose PDF', 'servantly-sermon-importer' ); ?>
+						</button>
+						<span class="servantly-si-pdf-filename" style="font-size:11px;color:#555;font-style:italic;">
+							<?php echo $res_trans_pdf ? esc_html( basename( $res_trans_pdf ) ) : esc_html__( '(no file selected)', 'servantly-sermon-importer' ); ?>
+						</span>
+						<input type="hidden" class="servantly-si-res-pdf-url" data-resource="transcript" value="<?php echo esc_attr( $res_trans_pdf ); ?>">
+					</div>
+				</div>
+					<div class="servantly-si-res-html-wrap servantly-si-res-html-wrap--transcript" style="<?php echo 'html' !== $res_trans_type ? 'display:none;' : ''; ?>">
+						<label style="display:block;font-size:11px;font-weight:600;color:#444;margin-bottom:4px;"><?php esc_html_e( 'Content (HTML or plain text):', 'servantly-sermon-importer' ); ?></label>
+						<textarea
+							class="servantly-si-res-html"
+							data-resource="transcript"
+							rows="7"
+							style="width:100%;box-sizing:border-box;font-size:12px;font-family:monospace;"
+						><?php echo esc_textarea( $res_trans_html ); ?></textarea>
+					</div>
+				</div>
+			</div>
+
+			<div style="display:flex;align-items:center;gap:12px;">
+				<button
+					type="button"
+					class="button button-primary servantly-si-res-save-btn"
+					data-post-id="<?php echo esc_attr( $sermon_post_id ); ?>"
+				><?php esc_html_e( 'Save Resources', 'servantly-sermon-importer' ); ?></button>
+				<span class="servantly-si-res-status" style="font-size:12px;"></span>
+			</div>
+
+		</td>
+	</tr>
+
+	<?php endforeach; ?>
 	</tbody>
 </table>
 

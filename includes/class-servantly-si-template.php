@@ -214,6 +214,14 @@ class SERVANTLY_SI_Template {
 				'servantlySermonBgFix',
 				array( 'bg' => $bg )
 			);
+
+			wp_enqueue_script(
+				'servantlySermonResources',
+				SERVANTLY_SI_URL . 'assets/js/sermon-resources.js',
+				array(),
+				SERVANTLY_SI_VERSION,
+				true
+			);
 		}
 
 		if ( $this->is_sermon_archive_page() ) {
@@ -374,6 +382,8 @@ class SERVANTLY_SI_Template {
 			}
 		}
 
+		// ── Download resource buttons ─────────────────────────────────────
+		$before .= $this->build_resource_buttons( $post_id );
 		$before .= '</div>';
 
 		// ── Tag badges (after content) ────────────────────────────────────
@@ -424,10 +434,12 @@ class SERVANTLY_SI_Template {
 		}
 
 		// Sermon description (editable note / summary below the video).
-		$description = sanitize_textarea_field( (string) get_post_meta( $post_id, 'sermon_description', true ) );
+		// Stored via wp_kses_post so HTML is allowed; plain-text entries get
+		// newlines converted to <br> tags for readable output.
+		$description = (string) get_post_meta( $post_id, 'sermon_description', true );
 		if ( '' !== $description ) {
 			$after .= '<div class="servantly-single__description">'
-				. wp_kses_post( nl2br( esc_html( $description ) ) )
+				. wp_kses_post( nl2br( $description ) )
 				. '</div>';
 		}
 
@@ -444,6 +456,188 @@ class SERVANTLY_SI_Template {
 		$wrap_close = '</div></div>';
 
 		return $wrap_open . $before . $content . $after . $wrap_close;
+	}
+
+	// -------------------------------------------------------------------------
+	// Download resource buttons
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Build the download button row (and inline drawers) for a single sermon.
+	 *
+	 * Returns an empty string when no buttons are enabled.
+	 *
+	 * @param int $post_id Post ID of the sermon.
+	 * @return string HTML.
+	 */
+	private function build_resource_buttons( int $post_id ): string {
+		$opts          = get_option( 'servantly_si_options', array() );
+		$mp3_enabled   = '1' === get_post_meta( $post_id, 'sermon_mp3_enabled', true );
+		$mp3_url       = (string) get_post_meta( $post_id, 'sermon_mp3_url', true );
+		$notes_enabled = '1' === get_post_meta( $post_id, 'sermon_notes_enabled', true );
+		$notes_type    = ( (string) get_post_meta( $post_id, 'sermon_notes_type', true ) ) ? (string) get_post_meta( $post_id, 'sermon_notes_type', true ) : 'pdf';
+		$notes_pdf_url = (string) get_post_meta( $post_id, 'sermon_notes_pdf_url', true );
+		$notes_html    = (string) get_post_meta( $post_id, 'sermon_notes_html', true );
+		$trans_enabled = '1' === get_post_meta( $post_id, 'sermon_transcript_enabled', true );
+		$trans_type    = ( (string) get_post_meta( $post_id, 'sermon_transcript_type', true ) ) ? (string) get_post_meta( $post_id, 'sermon_transcript_type', true ) : 'pdf';
+		$trans_pdf_url = (string) get_post_meta( $post_id, 'sermon_transcript_pdf_url', true );
+		$trans_html    = (string) get_post_meta( $post_id, 'sermon_transcript_html', true );
+
+		// Labels from global settings (fall back to built-in defaults).
+		$mp3_label   = ! empty( $opts['resource_mp3_label'] ) ? esc_html( $opts['resource_mp3_label'] ) : esc_html__( 'Download Sermon MP3', 'servantly-sermon-importer' );
+		$notes_label = ! empty( $opts['resource_notes_label'] ) ? esc_html( $opts['resource_notes_label'] ) : esc_html__( 'Sermon Notes', 'servantly-sermon-importer' );
+		$trans_label = ! empty( $opts['resource_transcript_label'] ) ? esc_html( $opts['resource_transcript_label'] ) : esc_html__( 'Sermon Transcript', 'servantly-sermon-importer' );
+
+		$buttons = '';
+		$drawers = '';
+
+		// ── MP3 ──────────────────────────────────────────────────────────
+		if ( $mp3_enabled && $mp3_url ) {
+			$buttons .= '<a'
+				. ' href="' . esc_url( $mp3_url ) . '"'
+				. ' class="servantly-single__res-btn"'
+				. ' download'
+				. ' aria-label="' . esc_attr( wp_strip_all_tags( $mp3_label ) ) . '"'
+				. '>'
+				. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>'
+				. $mp3_label
+				. '</a>';
+		}
+
+		// ── Notes ─────────────────────────────────────────────────────────
+		if ( $notes_enabled ) {
+			if ( 'html' === $notes_type && '' !== $notes_html ) {
+				$drawer_id = 'servantly-drawer-notes-' . $post_id;
+				$buttons  .= '<button'
+					. ' type="button"'
+					. ' class="servantly-single__res-btn"'
+					. ' data-res-target="' . esc_attr( $drawer_id ) . '"'
+					. ' aria-haspopup="dialog"'
+					. ' aria-controls="' . esc_attr( $drawer_id ) . '"'
+					. '>'
+					. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
+					. $notes_label
+					. '</button>';
+				$drawers  .= $this->build_drawer( $drawer_id, $notes_label, $notes_html );
+			} elseif ( 'pdf' === $notes_type && '' !== $notes_pdf_url ) {
+				$buttons .= '<a'
+					. ' href="' . esc_url( $notes_pdf_url ) . '"'
+					. ' class="servantly-single__res-btn"'
+					. ' target="_blank"'
+					. ' rel="noopener noreferrer"'
+					. ' aria-label="' . esc_attr( wp_strip_all_tags( $notes_label ) ) . '"'
+					. '>'
+					. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
+					. $notes_label
+					. '</a>';
+			}
+		}
+
+		// ── Transcript ────────────────────────────────────────────────────
+		if ( $trans_enabled ) {
+			if ( 'html' === $trans_type && '' !== $trans_html ) {
+				$drawer_id = 'servantly-drawer-transcript-' . $post_id;
+				$buttons  .= '<button'
+					. ' type="button"'
+					. ' class="servantly-single__res-btn"'
+					. ' data-res-target="' . esc_attr( $drawer_id ) . '"'
+					. ' aria-haspopup="dialog"'
+					. ' aria-controls="' . esc_attr( $drawer_id ) . '"'
+					. '>'
+					. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h10"/></svg>'
+					. $trans_label
+					. '</button>';
+				$drawers  .= $this->build_drawer( $drawer_id, $trans_label, $trans_html );
+			} elseif ( 'pdf' === $trans_type && '' !== $trans_pdf_url ) {
+				$buttons .= '<a'
+					. ' href="' . esc_url( $trans_pdf_url ) . '"'
+					. ' class="servantly-single__res-btn"'
+					. ' target="_blank"'
+					. ' rel="noopener noreferrer"'
+					. ' aria-label="' . esc_attr( wp_strip_all_tags( $trans_label ) ) . '"'
+					. '>'
+					. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h10"/></svg>'
+					. $trans_label
+					. '</a>';
+			}
+		}
+
+		if ( '' === $buttons ) {
+			return '';
+		}
+
+		// Resolve button colors from settings.
+		$style     = ! empty( $opts['resource_btn_style'] ) ? $opts['resource_btn_style'] : 'navy';
+		$style_map = array(
+			'navy'      => array(
+				'bg'    => 'var(--servantly-navy)',
+				'hover' => 'var(--servantly-navy-dark)',
+				'text'  => '#ffffff',
+			),
+			'gold'      => array(
+				'bg'    => 'var(--servantly-gold)',
+				'hover' => 'var(--servantly-gold-dark)',
+				'text'  => '#ffffff',
+			),
+			'secondary' => array(
+				'bg'    => 'var(--servantly-secondary)',
+				'hover' => 'var(--servantly-secondary-dark)',
+				'text'  => '#ffffff',
+			),
+		);
+		if ( 'custom' === $style ) {
+			$bg_val   = ! empty( $opts['resource_btn_custom_bg'] ) ? sanitize_hex_color( $opts['resource_btn_custom_bg'] ) : '#1a2744';
+			$text_val = ! empty( $opts['resource_btn_custom_text'] ) ? sanitize_hex_color( $opts['resource_btn_custom_text'] ) : '#ffffff';
+			$css_vars = '--servantly-res-btn-bg:' . esc_attr( $bg_val ) . ';'
+				. '--servantly-res-btn-text:' . esc_attr( $text_val ) . ';'
+				. '--servantly-res-btn-hover:' . esc_attr( $bg_val ) . ';';
+		} else {
+			$colors   = $style_map[ $style ] ?? $style_map['navy'];
+			$css_vars = '--servantly-res-btn-bg:' . $colors['bg'] . ';'
+				. '--servantly-res-btn-text:' . $colors['text'] . ';'
+				. '--servantly-res-btn-hover:' . $colors['hover'] . ';';
+		}
+
+		$html  = '<div class="servantly-single__resources" style="' . esc_attr( $css_vars ) . '">';
+		$html .= $buttons;
+		$html .= '</div>';
+		$html .= $drawers;
+
+		return $html;
+	}
+
+	/**
+	 * Build a single full-height drawer panel.
+	 *
+	 * @param string $id      HTML id attribute.
+	 * @param string $title   Drawer heading.
+	 * @param string $content Raw HTML/text content.
+	 * @return string
+	 */
+	private function build_drawer( string $id, string $title, string $content ): string {
+		// Allow basic formatting tags; plain text passes through safely.
+		$safe_content = wp_kses_post( $content );
+
+		return '<div'
+			. ' id="' . esc_attr( $id ) . '"'
+			. ' class="servantly-res-drawer"'
+			. ' role="dialog"'
+			. ' aria-modal="true"'
+			. ' aria-label="' . esc_attr( wp_strip_all_tags( $title ) ) . '"'
+			. ' aria-hidden="true"'
+			. '>'
+			. '<div class="servantly-res-drawer__panel">'
+			. '<div class="servantly-res-drawer__header">'
+			. '<h2 class="servantly-res-drawer__title">' . esc_html( wp_strip_all_tags( $title ) ) . '</h2>'
+			. '<button type="button" class="servantly-res-drawer__close" aria-label="' . esc_attr__( 'Close panel', 'servantly-sermon-importer' ) . '">'
+			. '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+			. '</button>'
+			. '</div>'
+			. '<div class="servantly-res-drawer__body">'
+			. $safe_content
+			. '</div>'
+			. '</div>'
+			. '</div>';
 	}
 
 	// -------------------------------------------------------------------------

@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Render the Sermon Importer admin page (all tabs).
  *
- * @param string        $active_tab Current tab slug.
+ * @param string             $active_tab Current tab slug.
  * @param SERVANTLY_SI_Admin $admin      Admin instance.
  */
 function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Admin $admin ): void {

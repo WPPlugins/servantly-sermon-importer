@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.0.1
+Stable tag: 2.0.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.0.2 =
+* Fix: Resources button arrow no longer overflows outside the button boundary on the Manage Sermons admin table.
+* Fix: Resources expandable row now opens correctly when the toggle button is clicked.
+
 = 2.0.1 =
 * Fix: resolve taxonomy terms by ID before assignment so WordPress never creates duplicate speaker/book/series terms when the object cache is cold after an import purge.
 * Fix: add auto-merge duplicate terms utility to Bulk &amp; titles admin tab (Tool 3) — scans all three sermon taxonomies and one-click merges exact-name duplicates into the canonical term.
@@ -305,6 +309,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.0.2 =
+Fixes the Resources button display and toggle on the Manage Sermons screen.
 
 = 2.0.1 =
 Fixes duplicate taxonomy terms (e.g. same speaker appearing twice in filters). Upgrade recommended.
