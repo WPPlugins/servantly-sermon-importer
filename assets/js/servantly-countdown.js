@@ -2,34 +2,31 @@
 /**
  * Countdown timer + live-status poller for [servantly_latest_sermon].
  *
- * - Ticks the countdown every second.
+ * - Ticks the countdown every second (noop while live state is active).
  * - Polls /servantly-si/v1/live-status at an adaptive rate:
- *     >30 min away  → every 5 minutes
- *     5-30 min away → every 2 minutes
+ *     >6 hrs away   → every 30 minutes
+ *     30 min–6 hrs  → every 5 minutes
+ *     5–30 min away → every 2 minutes
  *     <5 min away   → every 30 seconds
- *     inside post-start grace (see GRACE_MS) → every 30 seconds
- * - When live is detected it dynamically swaps the countdown for the
- *   live banner without requiring a page refresh.
- * - Polling continues while live (every 60s; server caches ~1 min). After the
- *   API has seen live at least once, the next offline response reloads the page so
- *   the hero matches WordPress (avoids reload loops when cached HTML still shows
- *   a live banner but live-status is already false).
- * - During the post-start grace window the banner shows a buffer message
- *   instead of jumping the countdown to the next week's service time.
- * - First live-status request runs immediately on load (then adaptive intervals).
- * - When the tab becomes visible again, polls with ?refresh=1 (rate-limited on
- *   the server) so a stale "offline" cache is not the only thing the user sees.
+ *     inside post-start grace (GRACE_MS) → every 30 seconds
+ * - When live is detected: activates the pre-rendered live banner and swaps
+ *   the hero — no page reload.
+ * - When the stream ends: restores the hero to the sermon/countdown state
+ *   using sermon data stored as data-* attributes — no page reload.
+ * - Tab visibility and bfcache (pageshow) trigger a refresh=1 poll so a
+ *   returning visitor gets the current state immediately.
  */
 ( function () {
 	'use strict';
 
-	const banner  = document.getElementById( 'servantly-countdown-banner' );
-	const hero    = document.getElementById( 'servantly-hero-shortcode' );
-	const apiUrl   = ( window.servantlyCountdown && window.servantlyCountdown.liveApiUrl ) || '';
-	const dsWatch  = hero && hero.dataset && hero.dataset.cclaWatchUrl ? hero.dataset.cclaWatchUrl.trim() : '';
-	const watchUrl = dsWatch || ( window.servantlyCountdown && window.servantlyCountdown.watchUrl ) || '/watch/';
-	const times   = ( window.servantlyCountdown && window.servantlyCountdown.times ) || [];
-	const strings = ( window.servantlyCountdown && window.servantlyCountdown.strings ) || {};
+	const banner     = document.getElementById( 'servantly-countdown-banner' );
+	const hero       = document.getElementById( 'servantly-hero-shortcode' );
+	const liveBanner = document.getElementById( 'servantly-live-banner' );
+	const apiUrl     = ( window.servantlyCountdown && window.servantlyCountdown.liveApiUrl ) || '';
+	const watchUrl   = ( window.servantlyCountdown && window.servantlyCountdown.watchUrl ) || '/watch/';
+	const times      = ( window.servantlyCountdown && window.servantlyCountdown.times ) || [];
+	const strings    = ( window.servantlyCountdown && window.servantlyCountdown.strings ) || {};
+	const accentColor = ( window.servantlyCountdown && window.servantlyCountdown.accentColor ) || '#d6754f';
 
 	function escapeHtml( s ) {
 		return String( s )
@@ -39,58 +36,30 @@
 			.replace( /"/g, '&quot;' );
 	}
 
-	/** How often to re-check live status while streaming (stream-end detection). */
+	/** How often to re-check live status while a stream is active. */
 	const WHILE_LIVE_POLL_MS = 60 * 1000;
 
-	let pollTimer              = null;
-	/** True only after this tab has injected the live banner (safe to reload when API goes offline). */
-	let dynamicLiveInjected    = false;
-	/** For SSR/cached HTML with a live banner: only reload after API has confirmed live at least once (avoids reload loops when HTML says live but API says offline). */
-	let streamEndPollSawLive   = false;
+	/**
+	 * How long after a scheduled service time we keep polling at the fast rate
+	 * before assuming the service simply isn't happening and backing off.
+	 */
+	const GRACE_MS = 20 * 60 * 1000;
 
-	document.addEventListener( 'visibilitychange', function () {
-		if ( document.hidden ) {
-			clearTimeout( pollTimer );
-			return;
-		}
-		clearTimeout( pollTimer );
-		if ( document.querySelector( '.servantly-live-banner' ) ) {
-			pollUntilStreamOfflineThenReload();
-			return;
-		}
-		pollLive( true );
-	} );
+	let pollTimer = null;
 
-	window.addEventListener( 'pageshow', function ( ev ) {
-		if ( ! ev.persisted ) {
-			return;
-		}
-		clearTimeout( pollTimer );
-		if ( document.querySelector( '.servantly-live-banner' ) ) {
-			pollUntilStreamOfflineThenReload();
-			return;
-		}
-		pollLive( true );
-	} );
+	/**
+	 * Whether live state is currently shown on screen — true either because
+	 * PHP rendered the page live (SSR) or because JS activated it dynamically.
+	 */
+	let liveActive = !! ( hero && hero.classList.contains( 'servantly-hero--live' ) );
 
-	// Page rendered with an active stream — keep checking until it ends, then reload.
-	if ( document.querySelector( '.servantly-live-banner' ) ) {
-		pollUntilStreamOfflineThenReload();
-		return;
-	}
+	// ── Countdown helpers ──────────────────────────────────────────────────────
 
-	if ( ! banner || ! times.length ) {
-		if ( banner ) { banner.style.display = 'none'; }
-		return;
-	}
-
-	const labelEl = banner.querySelector( '.servantly-cd__label' );
-	const daysEl  = banner.querySelector( '.servantly-cd__days' );
-	const hrsEl   = banner.querySelector( '.servantly-cd__hrs' );
-	const minsEl  = banner.querySelector( '.servantly-cd__mins' );
-	const secsEl  = banner.querySelector( '.servantly-cd__secs' );
-
-	// ── Helpers ────────────────────────────────────────────────────────────────
+	const labelEl = banner && banner.querySelector( '.servantly-cd__label' );
+	const daysEl  = banner && banner.querySelector( '.servantly-cd__days' );
+	const hrsEl   = banner && banner.querySelector( '.servantly-cd__hrs' );
+	const minsEl  = banner && banner.querySelector( '.servantly-cd__mins' );
+	const secsEl  = banner && banner.querySelector( '.servantly-cd__secs' );
 
 	function pad( n ) {
 		return String( n ).padStart( 2, '0' );
@@ -120,24 +89,39 @@
 		return nearest;
 	}
 
+	function inGracePeriod() {
+		const now = Date.now();
+		let inside = false;
+		times.forEach( function ( st ) {
+			const parts     = st.time.split( ':' );
+			const target    = new Date();
+			target.setHours( parseInt( parts[0], 10 ), parseInt( parts[1], 10 ), 0, 0 );
+			const msElapsed = now - target.getTime();
+			if (
+				target.getDay() === parseInt( st.day, 10 ) &&
+				msElapsed >= 0 &&
+				msElapsed < GRACE_MS
+			) {
+				inside = true;
+			}
+		} );
+		return inside;
+	}
+
 	// ── Countdown tick ─────────────────────────────────────────────────────────
 
 	function tick() {
-		// Countdown DOM is removed after JS injects the live banner; stop ticking.
-		if ( ! banner || ! banner.isConnected ) {
+		// No-op while the live banner is showing or while the banner is hidden.
+		if ( liveActive || ! banner || ! banner.isConnected ) {
 			return;
 		}
 
-		// After a scheduled start time, stay on buffer copy until GRACE_MS elapses
+		// After a scheduled start time, show buffer copy until GRACE_MS elapses
 		// so the UI does not jump straight to "next Sunday" while the stream is late.
 		if ( inGracePeriod() ) {
 			banner.classList.add( 'servantly-countdown-banner--buffer' );
-			const msg =
-				strings.bufferMessage ||
-				'The live stream will begin momentarily.';
-			if ( labelEl ) {
-				labelEl.textContent = msg;
-			}
+			const msg = strings.bufferMessage || 'The live stream will begin momentarily.';
+			if ( labelEl ) { labelEl.textContent = msg; }
 			return;
 		}
 
@@ -170,103 +154,102 @@
 		if ( minsEl )  { minsEl.textContent  = pad( mins ); }
 		if ( secsEl )  { secsEl.textContent  = pad( secs ); }
 
-		return totalSec; // Return for the poller to calculate interval.
+		return totalSec;
 	}
 
-	// ── Live-banner injection ──────────────────────────────────────────────────
+	// ── Live state activation ──────────────────────────────────────────────────
 
-	function injectLiveBanner( data ) {
-		if ( document.querySelector( '.servantly-live-banner' ) ) {
-			return;
+	function activateLiveState( data ) {
+		liveActive = true;
+
+		// Show the pre-rendered live banner and update its title text from API data.
+		if ( liveBanner ) {
+			const labelSpan = liveBanner.querySelector( '.servantly-live-banner__label' );
+			if ( labelSpan ) {
+				labelSpan.textContent =
+					'Streaming Live Now' +
+					( data.title ? ' \u2014 ' + escapeHtml( data.title ) : '' );
+			}
+			liveBanner.style.display = '';
 		}
 
-		const liveBanner       = document.createElement( 'a' );
-		liveBanner.href        = watchUrl;
-		liveBanner.className   = 'servantly-live-banner';
-		liveBanner.target      = '_blank';
-		liveBanner.rel         = 'noopener noreferrer';
-		liveBanner.innerHTML   =
-			'<span class="servantly-live-banner__dot"></span>' +
-			'<span class="servantly-live-banner__label">Streaming Live Now' +
-			( data.title ? ' \u2014 ' + escapeHtml( data.title ) : '' ) +
-			'</span>' +
-			'<span class="servantly-live-banner__cta">Join Us Live \u2192</span>';
+		// Hide the countdown banner.
+		if ( banner ) { banner.style.display = 'none'; }
 
-		banner.parentNode.insertBefore( liveBanner, banner );
-		banner.remove();
-		dynamicLiveInjected = true;
+		if ( ! hero ) { return; }
 
-		// Swap hero background to stream thumbnail if available.
+		if ( data.thumbnail ) {
+			hero.style.backgroundImage = 'url(' + JSON.stringify( String( data.thumbnail ) ) + ')';
+		}
+		hero.classList.add( 'servantly-hero--live' );
+
+		const titleLink = hero.querySelector( '.servantly-hero__title a' );
+		if ( titleLink ) {
+			titleLink.textContent = ( data.title && String( data.title ).trim() ) || strings.liveDefaultTitle || 'Live Stream';
+			titleLink.href        = watchUrl;
+		}
+
+		const scr = hero.querySelector( '.servantly-hero__scripture' );
+		if ( scr ) { scr.style.display = 'none'; }
+		const spk = hero.querySelector( '.servantly-hero__speaker' );
+		if ( spk ) { spk.style.display = 'none'; }
+
+		if ( strings.ariaLiveStream ) {
+			hero.setAttribute( 'aria-label', strings.ariaLiveStream );
+		}
+	}
+
+	// ── Offline state restoration ──────────────────────────────────────────────
+
+	function restoreOfflineHero() {
+		liveActive = false;
+
+		// Hide the live banner.
+		if ( liveBanner ) { liveBanner.style.display = 'none'; }
+
 		if ( hero ) {
-			if ( data.thumbnail ) {
-				hero.style.backgroundImage = 'url(' + JSON.stringify( String( data.thumbnail ) ) + ')';
-			}
-			hero.style.borderRadius = '0 0 12px 12px';
-			hero.style.border       = '2px solid ' + ( window.servantlyCountdown && window.servantlyCountdown.accentColor ? window.servantlyCountdown.accentColor : '#d6754f' );
-			hero.style.borderTop    = 'none';
-			hero.classList.add( 'servantly-hero--live' );
+			hero.classList.remove( 'servantly-hero--live' );
 
-			// Hero still showed the latest *sermon* title until now; match the live banner.
+			// Restore sermon thumbnail.
+			const sermonThumb = hero.dataset.sermonThumbnail;
+			if ( sermonThumb ) {
+				hero.style.backgroundImage = 'url(' + JSON.stringify( sermonThumb ) + ')';
+			} else {
+				hero.style.backgroundImage = '';
+			}
+
+			// Restore sermon title link.
 			const titleLink = hero.querySelector( '.servantly-hero__title a' );
 			if ( titleLink ) {
-				const liveTitle =
-					( data.title && String( data.title ).trim() ) ||
-					strings.liveDefaultTitle ||
-					'Live Stream';
-				titleLink.textContent = liveTitle;
-				titleLink.href        = watchUrl;
+				titleLink.textContent = hero.dataset.sermonTitle || '';
+				titleLink.href        = hero.dataset.sermonPermalink || '#';
 			}
+
+			// Restore scripture and speaker visibility.
 			const scr = hero.querySelector( '.servantly-hero__scripture' );
-			if ( scr ) {
-				scr.style.display = 'none';
-			}
+			if ( scr ) { scr.style.display = hero.dataset.sermonScripture ? '' : 'none'; }
 			const spk = hero.querySelector( '.servantly-hero__speaker' );
-			if ( spk ) {
-				spk.style.display = 'none';
-			}
-			if ( strings.ariaLiveStream ) {
-				hero.setAttribute( 'aria-label', strings.ariaLiveStream );
-			}
+			if ( spk ) { spk.style.display = hero.dataset.sermonSpeaker ? '' : 'none'; }
+
+			hero.setAttribute( 'aria-label', strings.ariaLatestSermon || 'Latest sermon' );
 		}
+
+		// Show the countdown banner and immediately tick so it updates.
+		if ( banner && times.length ) {
+			banner.style.display = '';
+			tick();
+		}
+
+		schedulePoll();
 	}
 
 	// ── Adaptive live poller ───────────────────────────────────────────────────
 
 	function liveStatusFetchUrl( bustCache ) {
-		if ( ! apiUrl ) {
-			return '';
-		}
-		if ( ! bustCache ) {
-			return apiUrl;
-		}
+		if ( ! apiUrl ) { return ''; }
+		if ( ! bustCache ) { return apiUrl; }
 		const sep = apiUrl.indexOf( '?' ) !== -1 ? '&' : '?';
 		return apiUrl + sep + 'refresh=1';
-	}
-
-	function pollUntilStreamOfflineThenReload() {
-		if ( ! apiUrl ) {
-			return;
-		}
-
-		fetch( liveStatusFetchUrl( false ) )
-			.then( function ( r ) { return r.json(); } )
-			.then( function ( data ) {
-				if ( data && data.live ) {
-					streamEndPollSawLive = true;
-					pollTimer = setTimeout( pollUntilStreamOfflineThenReload, WHILE_LIVE_POLL_MS );
-					return;
-				}
-				// Never reload on the first offline response: full-page cache can still
-				// serve HTML with a live banner while live-status is already false.
-				if ( streamEndPollSawLive ) {
-					window.location.reload();
-					return;
-				}
-				pollTimer = setTimeout( pollUntilStreamOfflineThenReload, 30 * 1000 );
-			} )
-			.catch( function () {
-				pollTimer = setTimeout( pollUntilStreamOfflineThenReload, WHILE_LIVE_POLL_MS );
-			} );
 	}
 
 	function pollLive( bustCache ) {
@@ -277,80 +260,43 @@
 			.then( function ( data ) {
 				if ( data && data.live ) {
 					clearTimeout( pollTimer );
-					if ( ! document.querySelector( '.servantly-live-banner' ) ) {
-						injectLiveBanner( data );
+					if ( ! liveActive ) {
+						activateLiveState( data );
 					}
-					if ( document.querySelector( '.servantly-live-banner' ) ) {
-						pollTimer = setTimeout( pollLive, WHILE_LIVE_POLL_MS );
-					} else {
-						schedulePoll();
-					}
+					pollTimer = setTimeout( pollLive, WHILE_LIVE_POLL_MS );
 					return;
 				}
-				if ( dynamicLiveInjected ) {
-					window.location.reload();
+				// Stream is offline.
+				if ( liveActive ) {
+					restoreOfflineHero();
 					return;
 				}
 				schedulePoll();
 			} )
 			.catch( function () {
-				schedulePoll(); // On network error just retry later.
+				schedulePoll();
 			} );
-	}
-
-	/**
-	 * How long after a scheduled service time we keep polling at the fast rate
-	 * before assuming the service simply isn't happening and backing off.
-	 * 20 minutes gives enough runway for a late start without hammering.
-	 */
-	const GRACE_MS = 20 * 60 * 1000;
-
-	/**
-	 * Returns true when the current moment falls inside the grace window
-	 * (0 – GRACE_MS milliseconds after a scheduled service time on the right
-	 * day of the week) so we keep polling fast, show buffer copy instead of
-	 * advancing the countdown to the next service, then stop once the window expires.
-	 */
-	function inGracePeriod() {
-		const now = Date.now();
-		let inside = false;
-		times.forEach( function ( st ) {
-			const parts  = st.time.split( ':' );
-			const target = new Date();
-			target.setHours( parseInt( parts[0], 10 ), parseInt( parts[1], 10 ), 0, 0 );
-			const msElapsed = now - target.getTime();
-			if (
-				target.getDay() === parseInt( st.day, 10 ) &&
-				msElapsed >= 0 &&
-				msElapsed < GRACE_MS
-			) {
-				inside = true;
-			}
-		} );
-		return inside;
 	}
 
 	function schedulePoll() {
 		let interval;
 
-		// Inside the 20-minute grace window after a service start time:
-		// keep checking every 30 seconds in case the stream is just late.
 		if ( inGracePeriod() ) {
 			interval = 30 * 1000;
 		} else {
 			const next = getNextService();
 			if ( ! next ) {
-				interval = 5 * 60 * 1000; // No service configured.
+				interval = 5 * 60 * 1000;
 			} else {
 				const secsAway = Math.floor( ( next.date - Date.now() ) / 1000 );
 				if ( secsAway > 6 * 3600 ) {
-					interval = 30 * 60 * 1000; // > 6 hrs:  every 30 minutes.
+					interval = 30 * 60 * 1000;
 				} else if ( secsAway > 30 * 60 ) {
-					interval = 5 * 60 * 1000;  // 30 min–6 hrs: every 5 minutes.
+					interval = 5 * 60 * 1000;
 				} else if ( secsAway > 5 * 60 ) {
-					interval = 2 * 60 * 1000;  // 5–30 min: every 2 minutes.
+					interval = 2 * 60 * 1000;
 				} else {
-					interval = 30 * 1000;       // < 5 min: every 30 seconds.
+					interval = 30 * 1000;
 				}
 			}
 		}
@@ -358,17 +304,40 @@
 		pollTimer = setTimeout( pollLive, interval );
 	}
 
-	// ── Boot ──────────────────────────────────────────────────────────────────
+	// ── Visibility / bfcache events ────────────────────────────────────────────
 
-	banner.style.display = '';
+	document.addEventListener( 'visibilitychange', function () {
+		if ( document.hidden ) {
+			clearTimeout( pollTimer );
+			return;
+		}
+		clearTimeout( pollTimer );
+		pollLive( true );
+	} );
 
+	window.addEventListener( 'pageshow', function ( ev ) {
+		if ( ! ev.persisted ) { return; }
+		clearTimeout( pollTimer );
+		pollLive( true );
+	} );
+
+	// ── Boot ───────────────────────────────────────────────────────────────────
+
+	// Apply the hero border treatment — same in both live and sermon states.
 	if ( hero ) {
 		hero.style.borderRadius = '0 0 12px 12px';
-		hero.style.border       = '2px solid ' + ( window.servantlyCountdown && window.servantlyCountdown.accentColor ? window.servantlyCountdown.accentColor : '#d6754f' );
+		hero.style.border       = '2px solid ' + accentColor;
 		hero.style.borderTop    = 'none';
+	}
+
+	// Show the countdown banner only when not live; tick always runs (noop when live).
+	if ( banner && ! liveActive && times.length ) {
+		banner.style.display = '';
 	}
 
 	tick();
 	setInterval( tick, 1000 );
-	pollLive(); // Immediate check; pollLive() schedules the next interval when not live.
+
+	// Immediate live-status check; pollLive schedules the next interval automatically.
+	pollLive();
 }() );

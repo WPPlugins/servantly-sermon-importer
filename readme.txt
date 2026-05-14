@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.0.3
+Stable tag: 2.0.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.0.4 =
+* Improvement: The homepage sermon hero (`[servantly_latest_sermon]`) now transitions out of "live" state dynamically — no page reload, no manual cache clearing required. When the stream ends, the hero smoothly restores the latest sermon title, thumbnail, scripture, and speaker using sermon data embedded in the page at render time. The live banner and countdown are always present in the HTML and toggled by JavaScript, eliminating the previous behavior where a full-page cache could keep the hero stuck showing "Streaming Live Now" until the cache was manually cleared.
+
 = 2.0.3 =
 * Feature: All public-facing text on the archive page is now configurable via Settings — including the "Load More" button, "All Sermons" button, "Sermon Details" button, "Most Recent Sermons" heading, "Teaching Library" heading, sort option label, no-results message, and load error message. Enables use of the plugin for any content type beyond sermons.
 
@@ -312,6 +315,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.0.4 =
+The homepage hero now automatically clears the live state when a stream ends — no page reload or manual cache clearing needed. Recommended for all sites using `[servantly_latest_sermon]`.
 
 = 2.0.3 =
 All archive page labels are now fully customizable in Settings. Recommended for anyone using the plugin for non-sermon content.

@@ -88,6 +88,7 @@ class SERVANTLY_SI_Shortcode {
 					'nextService'      => __( 'Next Service', 'servantly-sermon-importer' ),
 					'liveDefaultTitle' => __( 'Live Stream', 'servantly-sermon-importer' ),
 					'ariaLiveStream'   => __( 'Live stream', 'servantly-sermon-importer' ),
+					'ariaLatestSermon' => __( 'Latest sermon', 'servantly-sermon-importer' ),
 				),
 			)
 		);
@@ -147,25 +148,32 @@ class SERVANTLY_SI_Shortcode {
 		$live = $this->get_live_stream();
 
 		// When live, swap the hero background to the stream's own thumbnail.
-		$hero_bg = $live && ! empty( $live['thumbnail'] ) ? $live['thumbnail'] : $thumbnail;
+		$hero_bg      = $live && ! empty( $live['thumbnail'] ) ? $live['thumbnail'] : $thumbnail;
+		$live_title   = $live && ! empty( $live['title'] ) ? $live['title'] : __( 'Live Stream', 'servantly-sermon-importer' );
+		$sermon_title = html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' );
 
 		ob_start();
 		?>
-		<?php if ( $live ) : ?>
 		<a
+			id="servantly-live-banner"
 			href="<?php echo esc_url( $watch_url ); ?>"
 			class="servantly-live-banner"
 			aria-label="<?php esc_attr_e( 'Watch live stream', 'servantly-sermon-importer' ); ?>"
+			<?php
+			if ( ! $live ) :
+				?>
+				style="display:none;"<?php endif; ?>
 		>
 			<span class="servantly-live-banner__dot" aria-hidden="true"></span>
 			<span class="servantly-live-banner__label">
 				<?php esc_html_e( 'Streaming Live Now', 'servantly-sermon-importer' ); ?>
-				&mdash;
-				<?php echo esc_html( $live['title'] ); ?>
+				<?php
+				if ( $live ) :
+					?>
+					&mdash; <?php echo esc_html( $live_title ); ?><?php endif; ?>
 			</span>
 			<span class="servantly-live-banner__cta"><?php esc_html_e( 'Join Us Live →', 'servantly-sermon-importer' ); ?></span>
 		</a>
-		<?php else : ?>
 		<div id="servantly-countdown-banner" class="servantly-countdown-banner" style="display:none;" aria-live="polite">
 			<span class="servantly-cd__label"></span>
 			<div class="servantly-cd__timer">
@@ -190,11 +198,14 @@ class SERVANTLY_SI_Shortcode {
 				</div>
 			</div>
 		</div>
-		<?php endif; ?>
 		<section
 			class="servantly-hero servantly-hero--shortcode<?php echo $live ? ' servantly-hero--live' : ''; ?>"
 			id="servantly-hero-shortcode"
-			data-servantly-watch-url="<?php echo esc_url( $watch_url ); ?>"
+			data-sermon-title="<?php echo esc_attr( $sermon_title ); ?>"
+			data-sermon-permalink="<?php echo esc_url( get_permalink( $post_id ) ); ?>"
+			data-sermon-thumbnail="<?php echo esc_url( $thumbnail ); ?>"
+			data-sermon-scripture="<?php echo esc_attr( $scripture ); ?>"
+			data-sermon-speaker="<?php echo esc_attr( $speaker ); ?>"
 			<?php if ( $hero_bg ) : ?>
 				style="background-image: url(<?php echo esc_url( $hero_bg ); ?>);"
 			<?php endif; ?>
@@ -205,28 +216,21 @@ class SERVANTLY_SI_Shortcode {
 
 				<p class="servantly-hero__eyebrow"><?php echo esc_html( $atts['label'] ); ?></p>
 
-				<?php if ( ! $live && $scripture ) : ?>
-					<p class="servantly-hero__scripture"><?php echo esc_html( $scripture ); ?></p>
-				<?php endif; ?>
+				<p class="servantly-hero__scripture"<?php echo ( $live || ! $scripture ) ? ' style="display:none;"' : ''; ?>>
+					<?php echo esc_html( $scripture ); ?>
+				</p>
 
 				<h2 class="servantly-hero__title">
 					<?php if ( $live ) : ?>
-					<a href="<?php echo esc_url( $watch_url ); ?>">
-						<?php
-						$live_title = ! empty( $live['title'] ) ? $live['title'] : __( 'Live Stream', 'servantly-sermon-importer' );
-						echo esc_html( $live_title );
-						?>
-					</a>
+					<a href="<?php echo esc_url( $watch_url ); ?>"><?php echo esc_html( $live_title ); ?></a>
 					<?php else : ?>
-					<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>">
-						<?php echo esc_html( html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ) ); ?>
-					</a>
+					<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>"><?php echo esc_html( $sermon_title ); ?></a>
 					<?php endif; ?>
 				</h2>
 
-				<?php if ( ! $live && $speaker ) : ?>
-					<p class="servantly-hero__speaker"><?php echo esc_html( $speaker ); ?></p>
-				<?php endif; ?>
+				<p class="servantly-hero__speaker"<?php echo ( $live || ! $speaker ) ? ' style="display:none;"' : ''; ?>>
+					<?php echo esc_html( $speaker ); ?>
+				</p>
 
 				<div class="servantly-hero__actions">
 					<?php if ( $youtube ) : ?>
