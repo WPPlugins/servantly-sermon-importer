@@ -112,6 +112,7 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 			$locked         = get_post_meta( $sermon_post_id, '_sermon_locked', true );
 			$hidden         = get_post_meta( $sermon_post_id, '_sermon_hidden', true );
 			$description    = get_post_meta( $sermon_post_id, 'sermon_description', true );
+			$excerpt        = get_post_field( 'post_excerpt', $sermon_post_id, 'raw' );
 
 			$speaker_terms = wp_get_object_terms( $sermon_post_id, 'servantly_si_sermon_speaker', array( 'fields' => 'names' ) );
 			$book_terms    = wp_get_object_terms( $sermon_post_id, 'servantly_si_sermon_book', array( 'fields' => 'names' ) );
@@ -313,6 +314,19 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 				rows="5"
 				style="width:100%;box-sizing:border-box;font-size:12px;font-family:monospace;"
 			><?php echo esc_textarea( $description ); ?></textarea>
+			<label style="display:block;font-weight:600;font-size:12px;margin:10px 0 4px;">
+				<?php esc_html_e( 'Meta Description (used by Yoast SEO / search results):', 'servantly-sermon-importer' ); ?>
+			</label>
+			<textarea
+				class="servantly-si-excerpt-textarea"
+				rows="2"
+				maxlength="160"
+				style="width:100%;box-sizing:border-box;font-size:12px;font-family:monospace;"
+				placeholder="<?php esc_attr_e( 'Plain-text summary shown in Google search results (max 160 characters)', 'servantly-sermon-importer' ); ?>"
+			><?php echo esc_textarea( $excerpt ); ?></textarea>
+			<span style="display:block;font-size:11px;color:#777;margin-bottom:4px;">
+				<?php esc_html_e( '160 character max. Plain text only — no HTML.', 'servantly-sermon-importer' ); ?>
+			</span>
 			<button
 				type="button"
 				class="button button-primary servantly-si-desc-save-btn"

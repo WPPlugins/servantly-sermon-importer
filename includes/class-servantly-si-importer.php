@@ -248,16 +248,16 @@ class SERVANTLY_SI_Importer {
 		);
 
 		if ( ! empty( $existing ) ) {
-			// If the post was manually edited in the Manage tab, never overwrite it.
-			// If it has NOT been locked, refresh title + taxonomy terms + meta so
-			// re-imports pick up parser improvements (e.g. emoji/hashtag stripping).
 			$existing_id = (int) $existing[0];
+			$parsed      = $this->parse_video_title( $video['title'], $video['video_id'] );
+
 			if ( ! get_post_meta( $existing_id, '_sermon_locked', true ) ) {
-				$parsed = $this->parse_video_title( $video['title'], $video['video_id'] );
+				// Unlocked: refresh title, excerpt, taxonomy terms, and meta.
 				wp_update_post(
 					array(
-						'ID'         => $existing_id,
-						'post_title' => $parsed['sermon_title'],
+						'ID'           => $existing_id,
+						'post_title'   => $parsed['sermon_title'],
+						'post_excerpt' => $this->build_sermon_excerpt( $parsed, $video ),
 					)
 				);
 				$this->update_terms_and_meta( $existing_id, $video, $parsed );
@@ -274,6 +274,7 @@ class SERVANTLY_SI_Importer {
 				'post_type'      => 'post',
 				'post_title'     => $parsed['sermon_title'],
 				'post_content'   => $content,
+				'post_excerpt'   => $this->build_sermon_excerpt( $parsed, $video ),
 				'post_status'    => 'publish',
 				'post_date'      => $post_date,
 				'post_author'    => get_current_user_id(),
@@ -451,6 +452,58 @@ class SERVANTLY_SI_Importer {
 	 *
 	 * @param array<string, string> $video Video data from SERVANTLY_SI_YouTube_API.
 	 * @return string Post content with WP embed block and optional description paragraph.
+	 */
+	/**
+	 * Build a clean post excerpt from parsed sermon fields and, when structured
+	 * data is sparse, the opening sentence of the YouTube description.
+	 *
+	 * Priority:
+	 *  1. Structured fields (title + scripture + speaker) when more than one present.
+	 *  2. First clean sentence of the description when it is not a URL or boilerplate.
+	 *  3. Just the sermon/video title — always better than a raw YouTube description.
+	 *
+	 * @param array<string,string> $parsed Parsed fields from parse_video_title().
+	 * @param array<string,string> $video  Raw video payload from the YouTube API.
+	 * @return string Plain-text excerpt, max ~160 characters.
+	 */
+	private function build_sermon_excerpt( array $parsed, array $video ): string {
+		$opts   = get_option( 'servantly_si_options', array() );
+		$source = isset( $opts['import_excerpt_source'] ) ? (string) $opts['import_excerpt_source'] : 'structured';
+
+		if ( 'youtube_description' === $source ) {
+			return substr( trim( $video['description'] ?? '' ), 0, 500 );
+		}
+
+		$parts = array_filter(
+			array(
+				$parsed['sermon_title'] ?? '',
+				$parsed['scripture'] ?? '',
+				$parsed['speaker'] ?? '',
+			)
+		);
+
+		if ( count( $parts ) > 1 ) {
+			return implode( ' — ', $parts );
+		}
+
+		$desc = trim( $video['description'] ?? '' );
+		if ( '' !== $desc && ! preg_match( '#^https?://#', $desc ) ) {
+			$sentences = preg_split( '/(?<=[.!?])\s+/u', $desc, 2 );
+			$first     = $sentences[0] ?? '';
+			if ( strlen( $first ) >= 20 && strlen( $first ) <= 160 ) {
+				return $first;
+			}
+		}
+
+		return implode( ' — ', $parts );
+	}
+
+	/**
+	 * Build the post content block markup: a YouTube embed block followed by
+	 * the first 500 characters of the video description as a paragraph block.
+	 *
+	 * @param array<string,string> $video Video payload from SERVANTLY_SI_YouTube_API.
+	 * @return string Serialized block markup for post_content.
 	 */
 	private function build_post_content( array $video ): string {
 		$url   = esc_url( $video['youtube_url'] );

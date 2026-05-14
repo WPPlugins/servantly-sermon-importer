@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.0.4
+Stable tag: 2.0.5
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,11 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.0.5 =
+* Improvement: Imported sermons now receive a clean, structured post excerpt instead of the raw YouTube description. The excerpt is assembled from the parsed sermon title, scripture reference, and speaker name when available. For non-sermon content (e.g. general video channels), the importer falls back to the first clean sentence of the description, then to the video title alone — always producing a meaningful excerpt for Yoast SEO, Open Graph, and meta descriptions rather than boilerplate YouTube text. Re-importing existing unlocked sermons also refreshes their excerpts; locked posts are never modified.
+* Feature: The Desc expandable row in Manage Sermons now includes an editable Meta Description field (plain text, 160-character max) that maps directly to the WordPress post excerpt. Saving the description row saves both fields together, giving administrators full control over what appears in Google search results and social sharing previews without leaving the plugin.
+* Feature: New Settings option "Meta description source" lets site owners choose between the structured sermon fields (default, recommended) or the raw YouTube description as the excerpt source on import. Individual sermons can always be overridden in the Desc row regardless of this setting.
+
 = 2.0.4 =
 * Improvement: The homepage sermon hero (`[servantly_latest_sermon]`) now transitions out of "live" state dynamically — no page reload, no manual cache clearing required. When the stream ends, the hero smoothly restores the latest sermon title, thumbnail, scripture, and speaker using sermon data embedded in the page at render time. The live banner and countdown are always present in the HTML and toggled by JavaScript, eliminating the previous behavior where a full-page cache could keep the hero stuck showing "Streaming Live Now" until the cache was manually cleared.
 
@@ -315,6 +320,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.0.5 =
+Re-import your sermons after upgrading to populate clean excerpts on existing unlocked posts. New imports will generate structured excerpts automatically. Locked posts are never modified.
 
 = 2.0.4 =
 The homepage hero now automatically clears the live state when a stream ends — no page reload or manual cache clearing needed. Recommended for all sites using `[servantly_latest_sermon]`.

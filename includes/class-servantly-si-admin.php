@@ -168,6 +168,14 @@ class SERVANTLY_SI_Admin {
 		);
 
 		add_settings_field(
+			'import_excerpt_source',
+			__( 'Meta description source', 'servantly-sermon-importer' ),
+			array( $this, 'render_import_excerpt_source_field' ),
+			self::OPTION_NAME,
+			'servantly_si_main'
+		);
+
+		add_settings_field(
 			'speaker_filter_priority',
 			__( 'Teaching library speaker order', 'servantly-sermon-importer' ),
 			array( $this, 'render_speaker_filter_priority_field' ),
@@ -353,6 +361,7 @@ class SERVANTLY_SI_Admin {
 			'live_check_service_length_minutes' => (int) ( $existing['live_check_service_length_minutes'] ?? 90 ),
 			'live_check_after_minutes'          => (int) ( $existing['live_check_after_minutes'] ?? 30 ),
 			'strip_pastor_prefix_on_import'     => $existing['strip_pastor_prefix_on_import'] ?? '0',
+			'import_excerpt_source'             => $existing['import_excerpt_source'] ?? 'structured',
 			'speaker_priority_senior'           => $existing['speaker_priority_senior'] ?? '',
 			'speaker_priority_associates'       => isset( $existing['speaker_priority_associates'] ) && is_array( $existing['speaker_priority_associates'] )
 				? $existing['speaker_priority_associates']
@@ -429,6 +438,13 @@ class SERVANTLY_SI_Admin {
 
 		if ( isset( $input['strip_pastor_prefix_on_import'] ) ) {
 			$safe['strip_pastor_prefix_on_import'] = '1' === sanitize_text_field( $input['strip_pastor_prefix_on_import'] ) ? '1' : '0';
+		}
+
+		if ( isset( $input['import_excerpt_source'] ) ) {
+			$v = sanitize_key( (string) $input['import_excerpt_source'] );
+			if ( in_array( $v, array( 'structured', 'youtube_description' ), true ) ) {
+				$safe['import_excerpt_source'] = $v;
+			}
 		}
 
 		if ( isset( $input['speaker_priority_senior'] ) ) {
@@ -657,6 +673,7 @@ class SERVANTLY_SI_Admin {
 				'live_check_service_length_minutes' => 90,
 				'live_check_after_minutes'          => 30,
 				'strip_pastor_prefix_on_import'     => '0',
+				'import_excerpt_source'             => 'structured',
 				'speaker_priority_senior'           => '',
 				'speaker_priority_associates'       => array(),
 				'comments_policy'                   => SERVANTLY_SI_Comments_Policy::POLICY_NONE,
@@ -1003,6 +1020,22 @@ class SERVANTLY_SI_Admin {
 
 		if ( count( $update_args ) > 1 ) {
 			wp_update_post( $update_args );
+		}
+
+		// Save excerpt directly to the posts table — bypasses hook chains that
+		// can regenerate or discard the value when only wp_update_post is used.
+		if ( isset( $_POST['excerpt'] ) ) {
+			global $wpdb;
+			$excerpt_value = sanitize_textarea_field( wp_unslash( $_POST['excerpt'] ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Intentional direct write; clean_post_cache clears the cache immediately after.
+			$wpdb->update(
+				$wpdb->posts,
+				array( 'post_excerpt' => $excerpt_value ),
+				array( 'ID' => $post_id ),
+				array( '%s' ),
+				array( '%d' )
+			);
+			clean_post_cache( $post_id );
 		}
 
 		// Update taxonomy terms.
@@ -1891,6 +1924,28 @@ class SERVANTLY_SI_Admin {
 		</label>
 		<p class="description">
 			<?php esc_html_e( 'Applies every time a sermon is imported or refreshed from YouTube (including auto-import), so speaker terms stay consistent. Locked sermons are never updated.', 'servantly-sermon-importer' ); ?>
+		</p>
+		<?php
+	}
+
+	/** Render meta description source radio buttons. */
+	public function render_import_excerpt_source_field(): void {
+		$opts   = $this->get_options();
+		$source = isset( $opts['import_excerpt_source'] ) ? (string) $opts['import_excerpt_source'] : 'structured';
+		$name   = self::OPTION_NAME . '[import_excerpt_source]';
+		?>
+		<fieldset>
+			<label style="display:block;margin-bottom:6px;">
+				<input type="radio" name="<?php echo esc_attr( $name ); ?>" value="structured" <?php checked( $source, 'structured' ); ?> />
+				<?php esc_html_e( 'Build from sermon fields — title, scripture, and speaker (recommended)', 'servantly-sermon-importer' ); ?>
+			</label>
+			<label style="display:block;">
+				<input type="radio" name="<?php echo esc_attr( $name ); ?>" value="youtube_description" <?php checked( $source, 'youtube_description' ); ?> />
+				<?php esc_html_e( 'Use YouTube description', 'servantly-sermon-importer' ); ?>
+			</label>
+		</fieldset>
+		<p class="description">
+			<?php esc_html_e( 'Controls what is stored as the post excerpt, which Yoast SEO and other plugins use as the meta description in Google search results and social sharing. You can always override individual sermons in Manage Sermons → Desc.', 'servantly-sermon-importer' ); ?>
 		</p>
 		<?php
 	}

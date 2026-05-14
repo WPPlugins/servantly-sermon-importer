@@ -339,16 +339,20 @@
 	/* ── Description save ──────────────────────────────────────────────── */
 	document.querySelectorAll( '.servantly-si-desc-save-btn' ).forEach( function ( btn ) {
 		btn.addEventListener( 'click', function () {
-			var row      = btn.closest( '.servantly-si-desc-row' );
-			var postId   = btn.dataset.postId;
-			var textarea = row.querySelector( '.servantly-si-desc-textarea' );
-			var status   = row.querySelector( '.servantly-si-desc-status' );
-			var data     = new FormData();
+			var row            = btn.closest( '.servantly-si-desc-row' );
+			var postId         = btn.dataset.postId;
+			var textarea       = row.querySelector( '.servantly-si-desc-textarea' );
+			var excerptArea    = row.querySelector( '.servantly-si-excerpt-textarea' );
+			var status         = row.querySelector( '.servantly-si-desc-status' );
+			var data           = new FormData();
 
 			data.append( 'action',      'servantly_si_save_sermon' );
 			data.append( 'nonce',       nonce );
 			data.append( 'post_id',     postId );
 			data.append( 'description', textarea.value );
+			if ( excerptArea ) {
+				data.append( 'excerpt', excerptArea.value );
+			}
 
 			btn.disabled    = true;
 			btn.textContent = s.savingDesc || 'Saving\u2026';
