@@ -386,6 +386,10 @@ class SERVANTLY_SI_Admin {
 			'resource_btn_style'                => $existing['resource_btn_style'] ?? 'navy',
 			'resource_btn_custom_bg'            => $existing['resource_btn_custom_bg'] ?? '#1a2744',
 			'resource_btn_custom_text'          => $existing['resource_btn_custom_text'] ?? '#ffffff',
+			'single_sermon_layout'              => $existing['single_sermon_layout'] ?? 'classic',
+			'hero_shortcode_layout'             => $existing['hero_shortcode_layout'] ?? 'classic',
+			'archive_layout'                    => $existing['archive_layout'] ?? 'grid',
+			'description_style'                 => $existing['description_style'] ?? 'article',
 		);
 
 		if ( ! is_array( $input ) ) {
@@ -473,7 +477,58 @@ class SERVANTLY_SI_Admin {
 			}
 		}
 
-		if ( isset( $input['frontend_palette'] ) && 'custom' === sanitize_key( (string) $input['frontend_palette'] ) ) {
+		// Design tab: save palette_custom and layout options when the design tab form is submitted.
+		// palette_custom overrides are now applied on top of any named preset (not just 'custom'),
+		// so we save them whenever the Design tab form is submitted.
+		if ( ! empty( $input['_design_tab_save'] ) ) {
+			$custom_in = isset( $input['palette_custom'] ) && is_array( $input['palette_custom'] ) ? $input['palette_custom'] : array();
+			$merged    = isset( $safe['palette_custom'] ) && is_array( $safe['palette_custom'] ) ? $safe['palette_custom'] : array();
+			foreach ( SERVANTLY_SI_Palettes::get_token_keys() as $key ) {
+				if ( isset( $custom_in[ $key ] ) && is_string( $custom_in[ $key ] ) ) {
+					// Empty string means "no override — use the preset value".
+					if ( '' === trim( $custom_in[ $key ] ) ) {
+						unset( $merged[ $key ] );
+					} else {
+						$c = sanitize_hex_color( $custom_in[ $key ] );
+						if ( $c ) {
+							$merged[ $key ] = $c;
+						}
+					}
+				}
+			}
+			$safe['palette_custom'] = $merged;
+
+			// Layout settings.
+			if ( isset( $input['single_sermon_layout'] ) ) {
+				$l = sanitize_key( (string) $input['single_sermon_layout'] );
+				if ( in_array( $l, array( 'classic', 'hero', 'minimal', 'sidebar' ), true ) ) {
+					$safe['single_sermon_layout'] = $l;
+				}
+			}
+			if ( isset( $input['hero_shortcode_layout'] ) ) {
+				$l = sanitize_key( (string) $input['hero_shortcode_layout'] );
+				if ( in_array( $l, array( 'classic', 'split', 'cinematic', 'minimal' ), true ) ) {
+					$safe['hero_shortcode_layout'] = $l;
+				}
+			}
+			if ( isset( $input['archive_layout'] ) ) {
+				$l = sanitize_key( (string) $input['archive_layout'] );
+				if ( in_array( $l, array( 'grid', 'magazine', 'list' ), true ) ) {
+					$safe['archive_layout'] = $l;
+				}
+			}
+
+			if ( isset( $input['description_style'] ) ) {
+				$l = sanitize_key( (string) $input['description_style'] );
+				if ( in_array( $l, array( 'classic', 'article', 'summary', 'minimal', 'cards' ), true ) ) {
+					$safe['description_style'] = $l;
+				}
+			}
+		}
+
+		// Legacy: also save palette_custom when preset is explicitly set to 'custom' (backward compat).
+		if ( isset( $input['frontend_palette'] ) && 'custom' === sanitize_key( (string) $input['frontend_palette'] )
+			&& empty( $input['_design_tab_save'] ) ) {
 			$defaults  = SERVANTLY_SI_Palettes::resolve_tokens(
 				array( SERVANTLY_SI_Palettes::OPTION_PRESET => SERVANTLY_SI_Palettes::DEFAULT_PRESET )
 			);
@@ -689,6 +744,10 @@ class SERVANTLY_SI_Admin {
 				'resource_btn_style'                => 'navy',
 				'resource_btn_custom_bg'            => '#1a2744',
 				'resource_btn_custom_text'          => '#ffffff',
+				'single_sermon_layout'              => 'classic',
+				'hero_shortcode_layout'             => 'classic',
+				'archive_layout'                    => 'grid',
+				'description_style'                 => 'article',
 			)
 		);
 	}

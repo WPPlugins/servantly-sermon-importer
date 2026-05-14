@@ -194,7 +194,10 @@ class SERVANTLY_SI_Template {
 		if ( $this->is_single_sermon() ) {
 			$opts   = get_option( 'servantly_si_options', array() );
 			$raw_bg = isset( $opts['single_bg_color'] ) ? sanitize_hex_color( $opts['single_bg_color'] ) : '';
-			$bg     = $raw_bg ? $raw_bg : self::SERMON_BG;
+			// Prefer the page_bg token from the resolved palette; fall back to the
+			// legacy single_bg_color option, then the hardcoded constant.
+			$resolved_tokens = SERVANTLY_SI_Palettes::get_resolved_tokens();
+			$bg              = $raw_bg ? $raw_bg : ( $resolved_tokens['page_bg'] ?? self::SERMON_BG );
 
 			wp_add_inline_style(
 				'servantlySermons',
@@ -298,6 +301,9 @@ class SERVANTLY_SI_Template {
 		// doesn't produce a second player alongside our injected iframe.
 		$content = $this->strip_youtube_auto_embeds( $content );
 
+		// Load options once at the top so every section of this method can use them.
+		$opts = get_option( 'servantly_si_options', array() );
+
 		$post_id   = get_the_ID();
 		$scripture = sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_scripture', true ) );
 		$youtube   = esc_url( (string) get_post_meta( $post_id, 'sermon_youtube_url', true ) );
@@ -351,9 +357,8 @@ class SERVANTLY_SI_Template {
 
 		// Scripture reference.
 		if ( $scripture ) {
-			$opts_sc    = get_option( 'servantly_si_options', array() );
-			$sc_enabled = ! empty( $opts_sc['scripture_link_enabled'] ) && '1' === $opts_sc['scripture_link_enabled'];
-			$sc_version = sanitize_text_field( $opts_sc['scripture_link_translation'] ?? '100' );
+			$sc_enabled = ! empty( $opts['scripture_link_enabled'] ) && '1' === $opts['scripture_link_enabled'];
+			$sc_version = sanitize_text_field( $opts['scripture_link_translation'] ?? '100' );
 			$bible_url  = $sc_enabled ? $this->build_bible_url( $scripture, $sc_version ) : '';
 
 			$before .= '<p class="servantly-single__scripture">'
@@ -442,7 +447,10 @@ class SERVANTLY_SI_Template {
 		// newlines converted to <br> tags for readable output.
 		$description = (string) get_post_meta( $post_id, 'sermon_description', true );
 		if ( '' !== $description ) {
-			$after .= '<div class="servantly-single__description">'
+			$desc_style_raw = isset( $opts['description_style'] ) ? sanitize_key( $opts['description_style'] ) : 'article';
+			$desc_style     = in_array( $desc_style_raw, array( 'classic', 'article', 'summary', 'minimal', 'cards' ), true ) ? $desc_style_raw : 'article';
+			$desc_class     = 'servantly-single__description servantly-single__description--' . $desc_style;
+			$after         .= '<div class="' . esc_attr( $desc_class ) . '">'
 				. wp_kses_post( nl2br( $description ) )
 				. '</div>';
 		}
@@ -452,11 +460,34 @@ class SERVANTLY_SI_Template {
 		// visually fills it completely — exactly what WPBakery full-width rows do.
 		// Because it is rendered server-side before Salient's JS runs, the theme
 		// can never override it, and no JavaScript counter-attack is needed.
-		$opts       = get_option( 'servantly_si_options', array() );
-		$raw_bg     = isset( $opts['single_bg_color'] ) ? sanitize_hex_color( $opts['single_bg_color'] ) : '';
-		$bg         = $raw_bg ? $raw_bg : self::SERMON_BG;
-		$wrap_open  = '<div class="servantly-single__bg-wrap" style="background-color:' . esc_attr( $bg ) . ';">'
-			. '<div class="servantly-single__content-inner">';
+		$raw_bg       = isset( $opts['single_bg_color'] ) ? sanitize_hex_color( $opts['single_bg_color'] ) : '';
+		$bg           = $raw_bg ? $raw_bg : self::SERMON_BG;
+		$layout       = isset( $opts['single_sermon_layout'] ) ? sanitize_key( $opts['single_sermon_layout'] ) : 'classic';
+		$layout_class = in_array( $layout, array( 'classic', 'hero', 'minimal', 'sidebar' ), true ) ? ' servantly-single__bg-wrap--' . $layout : ' servantly-single__bg-wrap--classic';
+		$wrap_open    = '<div class="servantly-single__bg-wrap' . $layout_class . '" style="background-color:' . esc_attr( $bg ) . ';">';
+
+		// Hero layout: prepend a full-bleed thumbnail header with gradient overlay.
+		if ( 'hero' === $layout ) {
+			$thumbnail_url = esc_url( (string) get_post_meta( $post_id, 'sermon_thumbnail', true ) );
+			$bg_style      = $thumbnail_url ? ' style="background-image:url(' . $thumbnail_url . ');"' : '';
+			$wrap_open    .= '<div class="servantly-single__hero-header"' . $bg_style . '>'
+				. '<div class="servantly-single__hero-overlay"></div>'
+				. '<div class="servantly-single__hero-header-inner">'
+				. '<h1 class="servantly-single__hero-title">' . esc_html( get_the_title( $post_id ) ) . '</h1>';
+			if ( $series && $series_term ) {
+				$series_url_h = get_term_link( $series_term, 'servantly_si_sermon_series' );
+				$wrap_open   .= '<p class="servantly-single__hero-series">';
+				if ( ! is_wp_error( $series_url_h ) ) {
+					$wrap_open .= '<a href="' . esc_url( $series_url_h ) . '">' . $series . '</a>';
+				} else {
+					$wrap_open .= $series;
+				}
+				$wrap_open .= '</p>';
+			}
+			$wrap_open .= '</div></div>';
+		}
+
+		$wrap_open .= '<div class="servantly-single__content-inner">';
 		$wrap_close = '</div></div>';
 
 		return $wrap_open . $before . $content . $after . $wrap_close;

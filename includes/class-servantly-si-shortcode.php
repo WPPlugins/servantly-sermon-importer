@@ -104,6 +104,10 @@ class SERVANTLY_SI_Shortcode {
 		$opts              = get_option( 'servantly_si_options', array() );
 		$saved_label       = ! empty( $opts['hero_label'] ) ? $opts['hero_label'] : __( 'The Message', 'servantly-sermon-importer' );
 		$all_sermons_label = ! empty( $opts['all_sermons_label'] ) ? $opts['all_sermons_label'] : __( 'All Sermons', 'servantly-sermon-importer' );
+		$hero_layout       = isset( $opts['hero_shortcode_layout'] ) ? sanitize_key( $opts['hero_shortcode_layout'] ) : 'classic';
+		if ( ! in_array( $hero_layout, array( 'classic', 'split', 'cinematic', 'minimal' ), true ) ) {
+			$hero_layout = 'classic';
+		}
 
 		$watch_default = class_exists( 'SERVANTLY_SI_Watch' )
 			? SERVANTLY_SI_Watch::resolve_watch_url( is_array( $opts ) ? $opts : array() )
@@ -199,19 +203,30 @@ class SERVANTLY_SI_Shortcode {
 			</div>
 		</div>
 		<section
-			class="servantly-hero servantly-hero--shortcode<?php echo $live ? ' servantly-hero--live' : ''; ?>"
+			class="servantly-hero servantly-hero--shortcode servantly-hero--<?php echo esc_attr( $hero_layout ); ?><?php echo $live ? ' servantly-hero--live' : ''; ?>"
 			id="servantly-hero-shortcode"
 			data-sermon-title="<?php echo esc_attr( $sermon_title ); ?>"
 			data-sermon-permalink="<?php echo esc_url( get_permalink( $post_id ) ); ?>"
 			data-sermon-thumbnail="<?php echo esc_url( $thumbnail ); ?>"
 			data-sermon-scripture="<?php echo esc_attr( $scripture ); ?>"
 			data-sermon-speaker="<?php echo esc_attr( $speaker ); ?>"
-			<?php if ( $hero_bg ) : ?>
+			<?php if ( $hero_bg && in_array( $hero_layout, array( 'classic', 'cinematic' ), true ) ) : ?>
 				style="background-image: url(<?php echo esc_url( $hero_bg ); ?>);"
 			<?php endif; ?>
 			aria-label="<?php echo $live ? esc_attr__( 'Live stream', 'servantly-sermon-importer' ) : esc_attr__( 'Latest sermon', 'servantly-sermon-importer' ); ?>"
 		>
+			<?php if ( in_array( $hero_layout, array( 'classic', 'cinematic' ), true ) ) : ?>
 			<div class="servantly-hero__overlay"></div>
+			<?php endif; ?>
+
+			<?php if ( in_array( $hero_layout, array( 'split', 'minimal' ), true ) && $hero_bg ) : ?>
+			<div
+				class="servantly-hero__thumbnail"
+				aria-hidden="true"
+				style="background-image: url(<?php echo esc_url( $hero_bg ); ?>);"
+			></div>
+			<?php endif; ?>
+
 			<div class="servantly-hero__content">
 
 				<p class="servantly-hero__eyebrow"><?php echo esc_html( $atts['label'] ); ?></p>

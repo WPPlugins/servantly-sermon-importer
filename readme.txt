@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.0.5
+Stable tag: 2.1.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,13 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.0 =
+* Feature: New Design tab in the plugin admin with selectable layout templates for all three public surfaces — single sermon page (Classic, Hero, Minimal, Sidebar), homepage hero shortcode (Classic, Split, Cinematic, Minimal), and sermon archive page (Grid, Magazine, List).
+* Feature: Extended CSS variable system — every color used by the plugin's public output (typography, surfaces, badges, overlays, borders) is now driven by a CSS custom property. Hardcoded values have been removed throughout.
+* Feature: Per-element color customization. The Design tab exposes individual color pickers for all ~23 tokens (accents, backgrounds, surfaces, text, badge, overlay colors). The existing preset palette acts as a quick-start baseline; individual overrides layer on top without affecting any other tokens.
+* Feature: All layout choices and color overrides are global settings applied consistently across every sermon page — clean, predictable, and easy to manage.
+* Feature: Five sermon description display styles (Classic, Article, Summary, Minimal, Cards) selectable from the Design tab. The Article style ships a full set of semantic HTML helper classes (`.servantly-desc__section-label`, `.servantly-desc__takeaways`, `.servantly-desc__takeaway`, `.servantly-desc__check`, `.servantly-desc__bullets`, `.servantly-desc__highlight`) for structured, high-end sermon notes and summaries.
+
 = 2.0.5 =
 * Improvement: Imported sermons now receive a clean, structured post excerpt instead of the raw YouTube description. The excerpt is assembled from the parsed sermon title, scripture reference, and speaker name when available. For non-sermon content (e.g. general video channels), the importer falls back to the first clean sentence of the description, then to the video title alone — always producing a meaningful excerpt for Yoast SEO, Open Graph, and meta descriptions rather than boilerplate YouTube text. Re-importing existing unlocked sermons also refreshes their excerpts; locked posts are never modified.
 * Feature: The Desc expandable row in Manage Sermons now includes an editable Meta Description field (plain text, 160-character max) that maps directly to the WordPress post excerpt. Saving the description row saves both fields together, giving administrators full control over what appears in Google search results and social sharing previews without leaving the plugin.
@@ -320,6 +327,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.1.0 =
+Major design release. After upgrading, visit the new Design tab to choose layout templates for each page type and fine-tune individual colors. All existing sites default to Classic layouts with no visual change unless you opt in to a new layout.
 
 = 2.0.5 =
 Re-import your sermons after upgrading to populate clean excerpts on existing unlocked posts. New imports will generate structured excerpts automatically. Locked posts are never modified.

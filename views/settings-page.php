@@ -54,6 +54,10 @@ function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Adm
 			class="nav-tab <?php echo 'bulk_merge' === $active_tab ? 'nav-tab-active' : ''; ?>"
 		><?php esc_html_e( 'Bulk & titles', 'servantly-sermon-importer' ); ?></a>
 		<a
+			href="<?php echo esc_url( admin_url( 'admin.php?page=servantly-sermon-importer&tab=design' ) ); ?>"
+			class="nav-tab <?php echo 'design' === $active_tab ? 'nav-tab-active' : ''; ?>"
+		><?php esc_html_e( 'Design', 'servantly-sermon-importer' ); ?></a>
+		<a
 			href="<?php echo esc_url( admin_url( 'admin.php?page=servantly-sermon-importer&tab=api_log' ) ); ?>"
 			class="nav-tab <?php echo 'api_log' === $active_tab ? 'nav-tab-active' : ''; ?>"
 		><?php esc_html_e( 'API log', 'servantly-sermon-importer' ); ?></a>
@@ -247,6 +251,13 @@ function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Adm
 		<?php
 		require_once SERVANTLY_SI_DIR . 'views/service-times-tab.php';
 		servantly_si_render_service_times_tab( $admin );
+		?>
+
+	<?php elseif ( 'design' === $active_tab ) : ?>
+
+		<?php
+		require_once SERVANTLY_SI_DIR . 'views/design-tab.php';
+		servantly_si_render_design_tab( $admin );
 		?>
 
 	<?php elseif ( 'api_log' === $active_tab ) : ?>

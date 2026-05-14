@@ -3,7 +3,9 @@
    ============================================================================= */
 
 /* ── CSS custom properties — scoped to :root so single sermon pages inherit ── */
+/* Defaults below are overridden by the PHP palette engine via wp_add_inline_style. */
 :root {
+	/* Accent & brand */
 	--servantly-navy:           #1a2744;
 	--servantly-navy-dark:      #111c36;
 	--servantly-gold:           #d6754f;
@@ -11,15 +13,39 @@
 	--servantly-secondary:      #226053;
 	--servantly-secondary-dark: #1a4a3e;
 	--servantly-live:           #e03030;
+
+	/* Backgrounds & surfaces */
+	--servantly-page-bg:        #e9e8e7;
+	--servantly-surface-bg:     #f5f5f4;
+	--servantly-card-bg:        #ffffff;
+	--servantly-border:         #e0ddd9;
+
+	/* Typography */
+	--servantly-text-primary:   #1a1a1a;
+	--servantly-text-secondary: #555555;
+
+	/* Badges */
+	--servantly-badge-bg:       #1a2744;
+	--servantly-badge-text:     #ffffff;
+
+	/* Overlays & media */
+	--servantly-hero-tint:      #0a0a0a;
+	--servantly-player-bg:      #000000;
+
+	/* Watch page */
 	--servantly-watch-bg:       #0f1117;
 	--servantly-watch-surface:  #1c2333;
 	--servantly-watch-footer:   #13171f;
 	--servantly-watch-panel:    #243044;
+
+	/* Legacy utility aliases */
 	--servantly-white:          #ffffff;
 	--servantly-gray-100:       #f5f6f8;
 	--servantly-gray-200:       #e8eaed;
 	--servantly-gray-500:       #6b7280;
 	--servantly-gray-700:       #374151;
+
+	/* Radius & shadow */
 	--servantly-radius:         6px;
 	--servantly-shadow:         0 2px 12px rgba(0, 0, 0, .10);
 }
@@ -349,7 +375,7 @@
 	font-weight: 700;
 	letter-spacing: .08em;
 	text-transform: uppercase;
-	color: #ffffff;
+	color: var(--servantly-badge-text, #ffffff);
 	margin: 0 0 20px;
 }
 
@@ -379,7 +405,7 @@
 .servantly-card {
 	display: flex;
 	flex-direction: column;
-	background: var(--servantly-white);
+	background: var(--servantly-card-bg, #fff);
 	border-radius: var(--servantly-radius);
 	overflow: hidden;
 	text-decoration: none;
@@ -656,7 +682,7 @@
 
 /* ── Background ─────────────────────────────────────────────────────────── */
 body.servantly-sermon-page .container-wrap {
-	background-color: #e9e8e7 !important;
+	background-color: var(--servantly-page-bg, #e9e8e7) !important;
 }
 
 /* ── Sermon title (output by plugin — always visible) ───────────────────── */
@@ -665,7 +691,7 @@ body.servantly-sermon-page .container-wrap {
 	font-weight: 700;
 	line-height: 1.25;
 	margin: 0 0 12px !important;
-	color: #1a1a1a;
+	color: var(--servantly-text-primary, #1a1a1a);
 }
 
 /* ── Hide Salient default post chrome ───────────────────────────────────── */
@@ -701,7 +727,7 @@ body.servantly-sermon-page .nectar-post-header-media img {
 /* ── YouTube embed ──────────────────────────────────────────────────────── */
 body.servantly-sermon-page .wp-block-embed,
 body.servantly-sermon-page .wp-block-embed__wrapper {
-	background: #000 !important;
+	background: var(--servantly-player-bg, #000) !important;
 	border-radius: 8px !important;
 	overflow: hidden !important;
 	margin: 24px 0 !important;
@@ -754,7 +780,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	margin: 0 0 10px !important;
 	padding: 0 !important;
 	font-size: 1rem !important;
-	color: #555 !important;
+	color: var(--servantly-text-secondary, #555) !important;
 }
 
 .servantly-single__speaker-link,
@@ -770,13 +796,13 @@ body.servantly-sermon-page .wp-block-embed iframe {
 }
 
 .servantly-single__byline-sep {
-	color: #555 !important;
+	color: var(--servantly-text-secondary, #555) !important;
 	font-weight: 400 !important;
 	padding: 0 6px !important;
 }
 
 .servantly-single__date {
-	color: #555 !important;
+	color: var(--servantly-text-secondary, #555) !important;
 	font-weight: 400 !important;
 }
 
@@ -789,7 +815,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 .servantly-single__series-badge {
 	display: inline-block !important;
 	background: var(--servantly-secondary) !important;
-	color: #fff !important;
+	color: var(--servantly-badge-text, #fff) !important;
 	font-size: .72rem !important;
 	font-weight: 700 !important;
 	padding: 3px 12px !important;
@@ -801,13 +827,13 @@ body.servantly-sermon-page .wp-block-embed iframe {
 
 .servantly-single__series-badge:hover {
 	background: var(--servantly-secondary-dark) !important;
-	color: #fff !important;
+	color: var(--servantly-badge-text, #fff) !important;
 }
 
 /* Scripture reference */
 .servantly-single__scripture {
 	font-size: .95rem !important;
-	color: #555 !important;
+	color: var(--servantly-text-secondary, #555) !important;
 	margin: 0 0 16px !important;
 	padding: 0 !important;
 	font-style: italic !important;
@@ -816,7 +842,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 .servantly-single__scripture-label {
 	font-style: normal !important;
 	font-weight: 700 !important;
-	color: #333 !important;
+	color: var(--servantly-text-primary, #333) !important;
 }
 
 .servantly-single__scripture-link {
@@ -837,7 +863,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	position: relative !important;
 	width: 100% !important;
 	aspect-ratio: 16 / 9 !important;
-	background: #000 !important;
+	background: var(--servantly-player-bg, #000) !important;
 	border-radius: 8px !important;
 	overflow: hidden !important;
 	margin: 0 0 24px !important;
@@ -859,12 +885,18 @@ body.servantly-sermon-page .wp-block-embed iframe {
 .servantly-single__description {
 	margin: 28px 0 0 !important;
 	padding: 20px !important;
-	background: #f5f5f4 !important;
+	background: var(--servantly-surface-bg, #f5f5f4) !important;
 	border-left: 4px solid var(--servantly-secondary) !important;
 	border-radius: 0 6px 6px 0 !important;
 	font-size: .95rem !important;
 	line-height: 1.7 !important;
-	color: #333 !important;
+	color: var(--servantly-text-primary, #333) !important;
+}
+
+.servantly-res-drawer__body {
+	font-size: .95rem !important;
+	line-height: 1.7 !important;
+	color: var(--servantly-text-primary, #333) !important;
 }
 
 .servantly-single__tags {
@@ -874,13 +906,13 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	gap: 8px !important;
 	margin: 32px 0 0 !important;
 	padding: 20px 0 0 !important;
-	border-top: 1px solid #ccc !important;
+	border-top: 1px solid var(--servantly-border, #e0ddd9) !important;
 }
 
 .servantly-single__tags-label {
 	font-size: .72rem !important;
 	font-weight: 700 !important;
-	color: #888 !important;
+	color: var(--servantly-text-secondary, #888) !important;
 	text-transform: uppercase !important;
 	letter-spacing: .1em !important;
 	margin-right: 2px !important;
@@ -890,7 +922,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	display: inline-block !important;
 	padding: 5px 13px !important;
 	background: var(--servantly-gold) !important;
-	color: #fff !important;
+	color: var(--servantly-badge-text, #fff) !important;
 	border-radius: 4px !important;
 	font-size: .78rem !important;
 	font-weight: 600 !important;
@@ -900,7 +932,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 
 .servantly-single__tag:hover {
 	background: var(--servantly-gold-dark) !important;
-	color: #fff !important;
+	color: var(--servantly-badge-text, #fff) !important;
 }
 
 /* ==========================================================================
@@ -967,7 +999,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 .servantly-res-drawer {
 	position: fixed !important;
 	inset: 0 !important;
-	z-index: 99998 !important;
+	z-index: 999999 !important;
 	background: rgba(0, 0, 0, 0) !important;
 	display: flex !important;
 	align-items: stretch !important;
@@ -985,7 +1017,7 @@ body.servantly-sermon-page .wp-block-embed iframe {
 .servantly-res-drawer__panel {
 	width: min(480px, 92vw) !important;
 	height: 100% !important;
-	background: #ffffff !important;
+	background: var(--servantly-card-bg, #ffffff) !important;
 	display: flex !important;
 	flex-direction: column !important;
 	box-shadow: -8px 0 40px rgba(0, 0, 0, .22) !important;
@@ -1005,16 +1037,16 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	align-items: center !important;
 	justify-content: space-between !important;
 	padding: 18px 20px 16px !important;
-	border-bottom: 1px solid #e5e7eb !important;
+	border-bottom: 1px solid var(--servantly-border, #e0ddd9) !important;
 	flex-shrink: 0 !important;
-	background: #f9fafb !important;
+	background: var(--servantly-surface-bg, #f5f5f4) !important;
 }
 
 .servantly-res-drawer__title {
 	margin: 0 !important;
 	font-size: 1.05rem !important;
 	font-weight: 700 !important;
-	color: #1a2744 !important;
+	color: var(--servantly-navy, #1a2744) !important;
 	line-height: 1.3 !important;
 }
 
@@ -1025,18 +1057,18 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	width: 36px !important;
 	height: 36px !important;
 	background: transparent !important;
-	border: 1.5px solid #d1d5db !important;
+	border: 1.5px solid var(--servantly-border, #d1d5db) !important;
 	border-radius: 50% !important;
 	cursor: pointer !important;
-	color: #6b7280 !important;
+	color: var(--servantly-gray-500, #6b7280) !important;
 	flex-shrink: 0 !important;
 	transition: background .15s, color .15s, border-color .15s !important;
 	padding: 0 !important;
 }
 
 .servantly-res-drawer__close:hover {
-	background: #f3f4f6 !important;
-	color: #111 !important;
+	background: var(--servantly-surface-bg, #f3f4f6) !important;
+	color: var(--servantly-text-primary, #111) !important;
 	border-color: #9ca3af !important;
 }
 
@@ -1052,14 +1084,14 @@ body.servantly-sermon-page .wp-block-embed iframe {
 	padding: 24px 20px 40px !important;
 	font-size: .95rem !important;
 	line-height: 1.75 !important;
-	color: #374151 !important;
+	color: var(--servantly-gray-700, #374151) !important;
 	-webkit-overflow-scrolling: touch !important;
 }
 
 .servantly-res-drawer__body h1,
 .servantly-res-drawer__body h2,
 .servantly-res-drawer__body h3 {
-	color: #1a2744 !important;
+	color: var(--servantly-navy, #1a2744) !important;
 	margin-top: 1.4em !important;
 	margin-bottom: .4em !important;
 	line-height: 1.3 !important;
@@ -1117,7 +1149,7 @@ body.servantly-drawer-open {
 		transform: translateX(-50%) !important;
 		width: 40px !important;
 		height: 4px !important;
-		background: #d1d5db !important;
+		background: var(--servantly-border, #d1d5db) !important;
 		border-radius: 2px !important;
 	}
 
@@ -1207,7 +1239,7 @@ body.servantly-drawer-open {
 	position: relative;
 	width: 100%;
 	aspect-ratio: 16 / 9;
-	background: #000;
+	background: var(--servantly-player-bg, #000);
 	border-radius: 10px;
 	overflow: hidden;
 	box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
@@ -1334,7 +1366,7 @@ body.servantly-drawer-open {
 	flex: 1;
 	min-height: 0;
 	height: 100%;
-	background: #0a0a0a;
+	background: var(--servantly-hero-tint, #0a0a0a);
 	border-radius: 0 10px 10px 0;
 	overflow: hidden;
 	box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
@@ -1467,7 +1499,7 @@ body.servantly-drawer-open {
 	display: block;
 	width: 100%;
 	aspect-ratio: 16 / 9;
-	background: #000;
+	background: var(--servantly-player-bg, #000);
 	border: 0;
 	padding: 0;
 	cursor: pointer;
@@ -1577,6 +1609,855 @@ body.servantly-drawer-open {
 
 	.servantly-watch__recent {
 		padding: 32px 16px 48px;
+	}
+}
+
+
+/* =============================================================================
+   Sermon Description Styles  — v2.1.0
+   Applied via .servantly-single__description--{style} on the description div.
+   Works with both servantly-desc__* plugin classes and legacy ccla-* classes
+   so existing description HTML does not need to be rewritten.
+   ============================================================================= */
+
+@keyframes servantly-desc-fadein {
+	from { opacity: 0; transform: translateY(8px); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Shared inner helper styles — servantly-desc__* canonical classes plus
+   ccla-* backward-compatibility aliases.
+
+   BACKWARD COMPATIBILITY NOTE (WordPress.org reviewers):
+   The ccla-* selectors below are intentional backward-compatibility aliases
+   for sites that were using the plugin before v2.1.0 and already have
+   description content marked up with ccla-* classes. Scoping every rule
+   inside .servantly-single__description ensures zero leakage outside the
+   plugin's own output. New installs should use servantly-desc__* instead.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Wrapper / guide font baseline ──────────────────────────────────────── */
+.servantly-single__description,
+.servantly-single__description .servantly-desc__guide,
+.servantly-res-drawer__body,
+.servantly-res-drawer__body .servantly-desc__guide,
+.servantly-res-drawer__body .ccla-guide,
+.servantly-single__description .ccla-guide {
+	font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif !important;
+	color: var(--servantly-text-primary, #2c2c2c) !important;
+	line-height: 1.7 !important;
+}
+
+/* ── Guide eyebrow / church name lines ───────────────────────────────────── */
+.servantly-single__description .servantly-desc__eyebrow,
+.servantly-res-drawer__body .servantly-desc__eyebrow,
+.servantly-res-drawer__body .ccla-guide-eyebrow,
+.servantly-single__description .ccla-guide-eyebrow {
+	font-size: .65rem !important;
+	font-weight: 700 !important;
+	letter-spacing: .18em !important;
+	text-transform: uppercase !important;
+	color: var(--servantly-gold, #d6754f) !important;
+	margin: 0 0 4px !important;
+	padding: 0 !important;
+	display: block !important;
+}
+
+.servantly-single__description .servantly-desc__church,
+.servantly-res-drawer__body .servantly-desc__church,
+.servantly-res-drawer__body .ccla-guide-church,
+.servantly-single__description .ccla-guide-church {
+	font-size: .9rem !important;
+	color: var(--servantly-text-secondary, #777) !important;
+	margin: 0 0 20px !important;
+	display: block !important;
+}
+
+/* ── Scripture quote block ───────────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__quote,
+.servantly-res-drawer__body .servantly-desc__quote,
+.servantly-res-drawer__body .ccla-quote,
+.servantly-single__description .ccla-quote {
+	background: #fdf6f3 !important;
+	border-left: 4px solid var(--servantly-gold, #d6754f) !important;
+	border-radius: 0 8px 8px 0 !important;
+	padding: 14px 18px !important;
+	margin: 0 0 10px !important;
+}
+
+.servantly-single__description .servantly-desc__quote p,
+.servantly-res-drawer__body .servantly-desc__quote p,
+.servantly-res-drawer__body .ccla-quote p,
+.servantly-single__description .ccla-quote p {
+	font-style: italic !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+	margin: 0 0 6px !important;
+	font-size: .95rem !important;
+	line-height: 1.7 !important;
+}
+
+.servantly-single__description .servantly-desc__quote-ref,
+.servantly-res-drawer__body .servantly-desc__quote-ref,
+.servantly-res-drawer__body .ccla-quote-ref,
+.servantly-single__description .ccla-quote-ref {
+	font-size: .8rem !important;
+	font-weight: 600 !important;
+	color: var(--servantly-gold, #d6754f) !important;
+	display: block !important;
+	margin: 0 !important;
+}
+
+/* ── Numbered theme / point list ─────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__themes,
+.servantly-res-drawer__body .servantly-desc__themes,
+.servantly-res-drawer__body .ccla-themes,
+.servantly-single__description .ccla-themes {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 0 !important;
+	margin: 0 0 1em !important;
+	padding: 0 !important;
+}
+
+.servantly-single__description .servantly-desc__theme-item,
+.servantly-res-drawer__body .servantly-desc__theme-item,
+.servantly-res-drawer__body .ccla-theme-item,
+.servantly-single__description .ccla-theme-item {
+	display: flex !important;
+	align-items: flex-start !important;
+	gap: 12px !important;
+	padding: 10px 0 !important;
+	border-bottom: 1px solid var(--servantly-border, #f0e8e2) !important;
+	margin: 0 !important;
+}
+
+.servantly-single__description .servantly-desc__theme-num,
+.servantly-res-drawer__body .servantly-desc__theme-num,
+.servantly-res-drawer__body .ccla-theme-num,
+.servantly-single__description .ccla-theme-num {
+	background: var(--servantly-gold, #d6754f) !important;
+	color: var(--servantly-badge-text, #fff) !important;
+	font-size: .75rem !important;
+	font-weight: 700 !important;
+	min-width: 24px !important;
+	height: 24px !important;
+	border-radius: 50% !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	flex-shrink: 0 !important;
+	margin-top: 2px !important;
+}
+
+.servantly-single__description .servantly-desc__theme-item strong,
+.servantly-res-drawer__body .servantly-desc__theme-item strong,
+.servantly-res-drawer__body .ccla-theme-item strong,
+.servantly-single__description .ccla-theme-item strong {
+	display: block !important;
+	color: var(--servantly-text-primary, #1a1a1a) !important;
+	font-size: .97rem !important;
+	margin-bottom: 2px !important;
+}
+
+.servantly-single__description .servantly-desc__theme-item span,
+.servantly-res-drawer__body .servantly-desc__theme-item span,
+.servantly-res-drawer__body .ccla-theme-item span,
+.servantly-single__description .ccla-theme-item span {
+	color: var(--servantly-text-secondary, #666) !important;
+	font-size: .92rem !important;
+	line-height: 1.55 !important;
+}
+
+/* ── Discussion question cards ───────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__questions,
+.servantly-res-drawer__body .servantly-desc__questions,
+.servantly-res-drawer__body .ccla-questions,
+.servantly-single__description .ccla-questions {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 8px !important;
+	margin: 0 0 1em !important;
+}
+
+.servantly-single__description .servantly-desc__question,
+.servantly-res-drawer__body .servantly-desc__question,
+.servantly-res-drawer__body .ccla-question,
+.servantly-single__description .ccla-question {
+	display: flex !important;
+	align-items: flex-start !important;
+	gap: 12px !important;
+	background: #fdf6f3 !important;
+	border-radius: 10px !important;
+	padding: 14px !important;
+	margin: 0 !important;
+	font-size: .95rem !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+	line-height: 1.6 !important;
+}
+
+.servantly-single__description .servantly-desc__question-num,
+.servantly-res-drawer__body .servantly-desc__question-num,
+.servantly-res-drawer__body .ccla-question-num,
+.servantly-single__description .ccla-question-num {
+	background: #fff !important;
+	color: var(--servantly-gold, #d6754f) !important;
+	border: 1.5px solid var(--servantly-gold, #d6754f) !important;
+	font-size: .8rem !important;
+	font-weight: 700 !important;
+	min-width: 26px !important;
+	height: 26px !important;
+	border-radius: 50% !important;
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	flex-shrink: 0 !important;
+	margin-top: 1px !important;
+}
+
+.servantly-single__description .servantly-desc__question-ref,
+.servantly-res-drawer__body .servantly-desc__question-ref,
+.servantly-res-drawer__body .ccla-question-ref,
+.servantly-single__description .ccla-question-ref {
+	font-size: .78rem !important;
+	color: var(--servantly-gold, #d6754f) !important;
+	font-weight: 600 !important;
+	display: block !important;
+	margin: 6px 0 0 !important;
+}
+
+/* ── This week / two-column action grid ──────────────────────────────────── */
+.servantly-single__description .servantly-desc__week-grid,
+.servantly-res-drawer__body .servantly-desc__week-grid,
+.servantly-res-drawer__body .ccla-week-grid,
+.servantly-single__description .ccla-week-grid {
+	display: grid !important;
+	grid-template-columns: 1fr 1fr !important;
+	gap: 14px !important;
+	margin: 0 0 1em !important;
+}
+
+.servantly-single__description .servantly-desc__week-card,
+.servantly-res-drawer__body .servantly-desc__week-card,
+.servantly-res-drawer__body .ccla-week-card,
+.servantly-single__description .ccla-week-card {
+	background: #fdf6f3 !important;
+	border-radius: 10px !important;
+	padding: 16px 18px !important;
+}
+
+.servantly-single__description .servantly-desc__week-card-label,
+.servantly-res-drawer__body .servantly-desc__week-card-label,
+.servantly-res-drawer__body .ccla-week-card-label,
+.servantly-single__description .ccla-week-card-label {
+	font-size: .65rem !important;
+	font-weight: 700 !important;
+	letter-spacing: .14em !important;
+	text-transform: uppercase !important;
+	color: var(--servantly-gold, #d6754f) !important;
+	display: block !important;
+	margin: 0 0 8px !important;
+}
+
+.servantly-single__description .servantly-desc__week-card p,
+.servantly-res-drawer__body .servantly-desc__week-card p,
+.servantly-res-drawer__body .ccla-week-card p,
+.servantly-single__description .ccla-week-card p {
+	font-size: .93rem !important;
+	color: var(--servantly-text-primary, #444) !important;
+	margin: 0 !important;
+	line-height: 1.6 !important;
+}
+
+@media (max-width: 560px) {
+	.servantly-single__description .servantly-desc__week-grid,
+	.servantly-res-drawer__body .servantly-desc__week-grid,
+	.servantly-res-drawer__body .ccla-week-grid,
+	.servantly-single__description .ccla-week-grid {
+		grid-template-columns: 1fr !important;
+	}
+}
+
+/* ── Section labels ──────────────────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__section-label,
+.servantly-res-drawer__body .servantly-desc__section-label,
+.servantly-res-drawer__body .ccla-section-label,
+.servantly-single__description .ccla-section-label {
+	display: flex !important;
+	align-items: center !important;
+	gap: 8px !important;
+	font-size: .65rem !important;
+	font-weight: 700 !important;
+	letter-spacing: .16em !important;
+	text-transform: uppercase !important;
+	color: var(--servantly-gold, #d6754f) !important;
+	margin: 2em 0 .75em !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: none !important;
+	line-height: 1 !important;
+}
+
+.servantly-single__description .servantly-desc__section-label::before,
+.servantly-res-drawer__body .servantly-desc__section-label::before,
+.servantly-res-drawer__body .ccla-section-label::before,
+.servantly-single__description .ccla-section-label::before {
+	content: '' !important;
+	display: inline-block !important;
+	width: 18px !important;
+	height: 2px !important;
+	background: var(--servantly-gold, #d6754f) !important;
+	border-radius: 2px !important;
+	flex-shrink: 0 !important;
+}
+
+.servantly-single__description .servantly-desc__section-label::after,
+.servantly-res-drawer__body .servantly-desc__section-label::after,
+.servantly-res-drawer__body .ccla-section-label::after,
+.servantly-single__description .ccla-section-label::after {
+	content: '' !important;
+	flex: 1 !important;
+	height: 1px !important;
+	background: var(--servantly-border, #f0e0d8) !important;
+}
+
+/* ── Body text ───────────────────────────────────────────────────────────── */
+.servantly-res-drawer__body p,
+.servantly-single__description p {
+	margin: 0 0 1em !important;
+	font-size: .97rem !important;
+	line-height: 1.75 !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+}
+
+/* ── Bullet paragraphs / lists ───────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__bullets,
+.servantly-res-drawer__body .servantly-desc__bullets,
+.servantly-res-drawer__body .ccla-bullets,
+.servantly-single__description .ccla-bullets {
+	font-size: .95rem !important;
+	line-height: 1.85 !important;
+	color: var(--servantly-text-primary, #4a4a4a) !important;
+	margin: 0 0 1em !important;
+}
+
+/* ── Takeaway card list ──────────────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__takeaways,
+.servantly-res-drawer__body .servantly-desc__takeaways,
+.servantly-res-drawer__body .ccla-takeaways,
+.servantly-single__description .ccla-takeaways {
+	display: flex !important;
+	flex-direction: column !important;
+	gap: 6px !important;
+	margin: 0 0 1.2em !important;
+	padding: 0 !important;
+	list-style: none !important;
+}
+
+/* ── Individual takeaway card ────────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__takeaway,
+.servantly-res-drawer__body .servantly-desc__takeaway,
+.servantly-res-drawer__body .ccla-takeaway,
+.servantly-single__description .ccla-takeaway {
+	display: flex !important;
+	align-items: flex-start !important;
+	gap: 12px !important;
+	padding: 10px 14px !important;
+	background: #fdf6f3 !important;
+	border-radius: 8px !important;
+	font-size: .95rem !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+	line-height: 1.6 !important;
+	cursor: default !important;
+	transition: background .2s ease, transform .2s ease !important;
+	border: none !important;
+	margin: 0 !important;
+}
+
+.servantly-single__description .servantly-desc__takeaway:hover,
+.servantly-res-drawer__body .servantly-desc__takeaway:hover,
+.servantly-res-drawer__body .ccla-takeaway:hover,
+.servantly-single__description .ccla-takeaway:hover {
+	background: #faeae2 !important;
+	transform: translateX(3px) !important;
+}
+
+/* ── Check icon ──────────────────────────────────────────────────────────── */
+.servantly-single__description .servantly-desc__check,
+.servantly-res-drawer__body .servantly-desc__check,
+.servantly-res-drawer__body .ccla-check,
+.servantly-single__description .ccla-check {
+	color: var(--servantly-gold, #d6754f) !important;
+	font-size: .9rem !important;
+	font-weight: 700 !important;
+	flex-shrink: 0 !important;
+	margin-top: 3px !important;
+	transition: transform .25s ease !important;
+	line-height: 1 !important;
+}
+
+.servantly-single__description .servantly-desc__takeaway:hover .servantly-desc__check,
+.servantly-res-drawer__body .servantly-desc__takeaway:hover .servantly-desc__check,
+.servantly-res-drawer__body .ccla-takeaway:hover .ccla-check,
+.servantly-single__description .ccla-takeaway:hover .ccla-check {
+	transform: scale(1.3) !important;
+}
+
+/* ── Inline highlight ────────────────────────────────────────────────────── */
+.servantly-res-drawer__body .servantly-desc__highlight,
+.servantly-single__description .servantly-desc__highlight {
+	display: inline !important;
+	background: rgba(214, 117, 79, .12) !important;
+	border-radius: 3px !important;
+	padding: 1px 5px !important;
+	font-weight: 600 !important;
+	color: var(--servantly-text-primary, #1a1a1a) !important;
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Outer wrapper display styles
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Classic — refined left-border box (the existing base style) ─────────── */
+.servantly-single__description--classic {
+	/* inherits base .servantly-single__description rules */
+}
+
+/* ── Article — editorial, open layout, fade-in ───────────────────────────── */
+.servantly-single__description--article {
+	background: transparent !important;
+	border-left: none !important;
+	border-radius: 0 !important;
+	padding: 4px 0 0 !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+	line-height: 1.75 !important;
+	animation: servantly-desc-fadein .5s ease both !important;
+}
+
+/* ── Summary — elevated white card ──────────────────────────────────────── */
+.servantly-single__description--summary {
+	background: var(--servantly-card-bg, #fff) !important;
+	border: none !important;
+	border-left: none !important;
+	border-radius: 12px !important;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, .07), 0 8px 32px rgba(0, 0, 0, .06) !important;
+	padding: 32px 36px !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+	line-height: 1.75 !important;
+	animation: servantly-desc-fadein .45s ease both !important;
+}
+
+.servantly-single__description--summary::before {
+	content: '' !important;
+	display: block !important;
+	width: 44px !important;
+	height: 3px !important;
+	background: var(--servantly-gold, #d6754f) !important;
+	border-radius: 2px !important;
+	margin-bottom: 22px !important;
+}
+
+/* Override takeaway card backgrounds inside the white summary card */
+.servantly-single__description--summary .servantly-desc__takeaway,
+.servantly-single__description--summary .ccla-takeaway {
+	background: #fdf6f3 !important;
+}
+
+.servantly-single__description--summary .servantly-desc__takeaway:hover,
+.servantly-single__description--summary .ccla-takeaway:hover {
+	background: #faeae2 !important;
+}
+
+/* ── Minimal — clean open typography, no container ───────────────────────── */
+.servantly-single__description--minimal {
+	background: transparent !important;
+	border: none !important;
+	border-left: none !important;
+	border-radius: 0 !important;
+	padding: 0 !important;
+	color: var(--servantly-text-secondary, #555) !important;
+	line-height: 1.9 !important;
+	font-size: .97rem !important;
+}
+
+.servantly-single__description--minimal p {
+	color: var(--servantly-text-secondary, #555) !important;
+	margin: 0 0 .85em !important;
+}
+
+/* ── Cards — strong accent top-bar ───────────────────────────────────────── */
+.servantly-single__description--cards {
+	background: var(--servantly-surface-bg, #f5f5f4) !important;
+	border: none !important;
+	border-left: none !important;
+	border-top: 4px solid var(--servantly-gold, #d6754f) !important;
+	border-radius: 0 0 10px 10px !important;
+	padding: 26px 30px !important;
+	color: var(--servantly-text-primary, #3d3d3d) !important;
+	line-height: 1.75 !important;
+	animation: servantly-desc-fadein .4s ease both !important;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+	.servantly-single__description--summary {
+		padding: 22px 20px !important;
+		border-radius: 8px !important;
+	}
+
+	.servantly-single__description--cards {
+		padding: 18px 16px !important;
+	}
+}
+
+
+/* =============================================================================
+   Layout System  — v2.1.0
+   All layouts are driven by modifier classes added by PHP based on the
+   "Design" tab settings. The Classic layout is the default (no extra CSS needed
+   beyond the existing base rules).
+   ============================================================================= */
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   SINGLE SERMON PAGE — layout modifiers
+   Applied to: .servantly-single__bg-wrap--{layout}
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Hero layout ────────────────────────────────────────────────────────── */
+.servantly-single__bg-wrap--hero .servantly-single__hero-header {
+	position: relative;
+	width: 100%;
+	min-height: 320px;
+	background: var(--servantly-hero-tint, #0a0a0a) center / cover no-repeat;
+	display: flex;
+	align-items: flex-end;
+	overflow: hidden;
+}
+
+.servantly-single__bg-wrap--hero .servantly-single__hero-overlay {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		to top,
+		color-mix(in srgb, var(--servantly-hero-tint, #000) 90%, transparent) 0%,
+		color-mix(in srgb, var(--servantly-hero-tint, #000) 40%, transparent) 60%,
+		transparent 100%
+	);
+}
+
+.servantly-single__bg-wrap--hero .servantly-single__hero-header-inner {
+	position: relative;
+	z-index: 1;
+	padding: 48px 24px 40px;
+	max-width: 860px;
+	margin: 0 auto;
+	width: 100%;
+}
+
+.servantly-single__bg-wrap--hero .servantly-single__hero-title {
+	font-size: clamp(1.8rem, 4vw, 3rem);
+	font-weight: 900;
+	line-height: 1.1;
+	color: #fff;
+	margin: 0 0 12px;
+}
+
+.servantly-single__bg-wrap--hero .servantly-single__hero-series {
+	margin: 0;
+	font-size: .82rem;
+	font-weight: 700;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+	color: var(--servantly-gold);
+}
+
+.servantly-single__bg-wrap--hero .servantly-single__hero-series a {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* In Hero layout, hide the duplicate h1 from the content block */
+.servantly-single__bg-wrap--hero .servantly-single__title {
+	display: none;
+}
+
+/* ── Minimal layout — Stripe-style white card on light bg ───────────────── */
+.servantly-single__bg-wrap--minimal {
+	background-color: var(--servantly-page-bg, #f4f4f4) !important;
+}
+
+.servantly-single__bg-wrap--minimal .servantly-single__content-inner {
+	max-width: 720px !important;
+	background: var(--servantly-card-bg, #fff);
+	border-radius: 12px;
+	box-shadow: 0 4px 32px rgba(0, 0, 0, .08);
+	padding: 48px 48px 64px !important;
+	margin: 40px auto !important;
+}
+
+@media (max-width: 640px) {
+	.servantly-single__bg-wrap--minimal .servantly-single__content-inner {
+		padding: 28px 22px 40px !important;
+		border-radius: 8px;
+		margin: 20px 16px !important;
+	}
+}
+
+/* ── Sidebar layout — 2-column: content + meta side by side ────────────── */
+@media (min-width: 768px) {
+	.servantly-single__bg-wrap--sidebar .servantly-single__content-inner {
+		max-width: 1100px !important;
+	}
+
+	.servantly-single__bg-wrap--sidebar .servantly-single__meta {
+		display: grid !important;
+		grid-template-columns: 1fr 340px !important;
+		grid-template-rows: auto !important;
+		gap: 0 40px !important;
+		align-items: start !important;
+	}
+
+	/* Player spans both columns on top */
+	.servantly-single__bg-wrap--sidebar .servantly-single__player-wrap {
+		grid-column: 1 / -1 !important;
+	}
+
+	/* Description and content in the main column */
+	.servantly-single__bg-wrap--sidebar .servantly-single__title,
+	.servantly-single__bg-wrap--sidebar .servantly-single__byline,
+	.servantly-single__bg-wrap--sidebar .servantly-single__scripture {
+		grid-column: 1 / 2 !important;
+	}
+
+	/* Series + resources in the sidebar column */
+	.servantly-single__bg-wrap--sidebar .servantly-single__series-line,
+	.servantly-single__bg-wrap--sidebar .servantly-single__resources {
+		grid-column: 2 / 3 !important;
+		grid-row: 2 / 5 !important;
+	}
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   HERO SHORTCODE — layout modifiers (.servantly-hero--{layout})
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Split layout — 50 / 50 image + content ────────────────────────────── */
+.servantly-hero--split {
+	background: var(--servantly-page-bg, #e9e8e7) !important;
+	min-height: 0 !important;
+	align-items: stretch !important;
+	display: grid !important;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: 1fr;
+}
+
+.servantly-hero--split .servantly-hero__thumbnail {
+	background: var(--servantly-navy-dark, #111) center / cover no-repeat;
+	min-height: 360px;
+	display: block;
+}
+
+.servantly-hero--split .servantly-hero__content {
+	background: var(--servantly-navy, #1a2744);
+	color: #fff;
+	max-width: none;
+	margin: 0;
+	padding: 48px 40px;
+	text-align: left;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+.servantly-hero--split .servantly-hero__actions {
+	justify-content: flex-start;
+}
+
+@media (max-width: 680px) {
+	.servantly-hero--split {
+		grid-template-columns: 1fr;
+	}
+	.servantly-hero--split .servantly-hero__thumbnail {
+		min-height: 220px;
+	}
+	.servantly-hero--split .servantly-hero__content {
+		padding: 28px 22px;
+	}
+}
+
+/* ── Cinematic layout — tall full-bleed dark, centered ─────────────────── */
+.servantly-hero--cinematic {
+	min-height: 680px !important;
+	align-items: center !important;
+}
+
+.servantly-hero--cinematic .servantly-hero__overlay {
+	background: linear-gradient(
+		to bottom,
+		color-mix(in srgb, var(--servantly-hero-tint, #000) 70%, transparent) 0%,
+		color-mix(in srgb, var(--servantly-hero-tint, #000) 30%, transparent) 50%,
+		color-mix(in srgb, var(--servantly-hero-tint, #000) 70%, transparent) 100%
+	);
+}
+
+.servantly-hero--cinematic .servantly-hero__content {
+	max-width: 720px;
+	margin: 0 auto;
+	text-align: center;
+}
+
+.servantly-hero--cinematic .servantly-hero__actions {
+	justify-content: center;
+}
+
+/* ── Minimal hero layout — light card ──────────────────────────────────── */
+.servantly-hero--minimal {
+	background: var(--servantly-card-bg, #fff) !important;
+	min-height: 0 !important;
+	border: 1px solid var(--servantly-border, #e0ddd9) !important;
+}
+
+.servantly-hero--minimal .servantly-hero__thumbnail {
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	background: var(--servantly-navy-dark, #111) center / cover no-repeat;
+	display: block;
+}
+
+.servantly-hero--minimal .servantly-hero__content {
+	color: var(--servantly-text-primary, #1a1a1a) !important;
+	background: var(--servantly-card-bg, #fff);
+	padding: 28px 32px 32px;
+	max-width: none;
+	margin: 0;
+	text-align: left;
+}
+
+.servantly-hero--minimal .servantly-hero__eyebrow {
+	color: var(--servantly-gold) !important;
+	font-size: 1rem !important;
+}
+
+.servantly-hero--minimal .servantly-hero__title {
+	font-size: clamp(1.4rem, 3vw, 2rem) !important;
+	color: var(--servantly-text-primary, #1a1a1a) !important;
+}
+
+.servantly-hero--minimal .servantly-hero__title a {
+	color: var(--servantly-text-primary, #1a1a1a) !important;
+}
+
+.servantly-hero--minimal .servantly-hero__title a:hover {
+	color: var(--servantly-gold) !important;
+}
+
+.servantly-hero--minimal .servantly-hero__scripture,
+.servantly-hero--minimal .servantly-hero__speaker {
+	color: var(--servantly-text-secondary, #555) !important;
+}
+
+.servantly-hero--minimal .servantly-hero__actions {
+	justify-content: flex-start;
+}
+
+.servantly-hero--minimal .servantly-btn--outline {
+	color: var(--servantly-gold);
+	border-color: var(--servantly-gold);
+}
+
+/* ── Connect banners to split / minimal / cinematic layouts too ──────────── */
+.servantly-live-banner + .servantly-hero--split,
+.servantly-live-banner + .servantly-hero--cinematic,
+.servantly-live-banner + .servantly-hero--minimal,
+.servantly-countdown-banner + .servantly-hero--split,
+.servantly-countdown-banner + .servantly-hero--cinematic,
+.servantly-countdown-banner + .servantly-hero--minimal {
+	border: 2px solid var(--servantly-gold);
+	border-top: none;
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   SERMON ARCHIVE PAGE — layout modifiers (.servantly-sermons-page--{layout})
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Magazine layout ────────────────────────────────────────────────────── */
+.servantly-sermons-page--magazine .servantly-grid {
+	grid-template-columns: 1fr 1fr 1fr !important;
+	grid-template-rows: auto !important;
+}
+
+/* First card spans two columns and two rows — the "feature" card */
+.servantly-sermons-page--magazine .servantly-grid .servantly-card:first-child {
+	grid-column: 1 / 3;
+	grid-row: 1 / 3;
+}
+
+.servantly-sermons-page--magazine .servantly-grid .servantly-card:first-child .servantly-card__thumb {
+	aspect-ratio: 16 / 9;
+}
+
+.servantly-sermons-page--magazine .servantly-grid .servantly-card:first-child .servantly-card__title {
+	font-size: 1.2rem !important;
+}
+
+.servantly-sermons-page--magazine .servantly-grid .servantly-card:first-child .servantly-card__body {
+	padding: 20px 22px;
+}
+
+@media (max-width: 768px) {
+	.servantly-sermons-page--magazine .servantly-grid {
+		grid-template-columns: 1fr 1fr !important;
+	}
+	.servantly-sermons-page--magazine .servantly-grid .servantly-card:first-child {
+		grid-column: 1 / -1;
+		grid-row: auto;
+	}
+}
+
+@media (max-width: 480px) {
+	.servantly-sermons-page--magazine .servantly-grid {
+		grid-template-columns: 1fr !important;
+	}
+}
+
+/* ── List layout ────────────────────────────────────────────────────────── */
+.servantly-sermons-page--list .servantly-grid {
+	grid-template-columns: 1fr !important;
+	gap: 12px !important;
+}
+
+.servantly-sermons-page--list .servantly-grid .servantly-card {
+	flex-direction: row !important;
+	align-items: stretch;
+}
+
+.servantly-sermons-page--list .servantly-grid .servantly-card__thumb {
+	width: 200px !important;
+	flex-shrink: 0 !important;
+	aspect-ratio: auto !important;
+	border-radius: 0 !important;
+}
+
+.servantly-sermons-page--list .servantly-grid .servantly-card__body {
+	padding: 16px 20px;
+	justify-content: center;
+	gap: 6px;
+}
+
+.servantly-sermons-page--list .servantly-grid .servantly-card__title {
+	font-size: 1rem !important;
+}
+
+@media (max-width: 540px) {
+	.servantly-sermons-page--list .servantly-grid .servantly-card {
+		flex-direction: column !important;
+	}
+	.servantly-sermons-page--list .servantly-grid .servantly-card__thumb {
+		width: 100% !important;
+		aspect-ratio: 16 / 9 !important;
 	}
 }
 

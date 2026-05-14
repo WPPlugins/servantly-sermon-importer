@@ -60,6 +60,12 @@ function servantly_si_render_page_sermons_template(): void {
 	$hero_speaker_terms = $hero_post ? wp_get_post_terms( $hero_post->ID, 'servantly_si_sermon_speaker', array( 'fields' => 'names' ) ) : array();
 	$hero_speaker       = ! is_wp_error( $hero_speaker_terms ) && ! empty( $hero_speaker_terms ) ? esc_html( $hero_speaker_terms[0] ) : '';
 
+	// Archive layout: grid (default), magazine, or list.
+	$_si_archive_layout = isset( $_si_opts['archive_layout'] ) ? sanitize_key( $_si_opts['archive_layout'] ) : 'grid';
+	if ( ! in_array( $_si_archive_layout, array( 'grid', 'magazine', 'list' ), true ) ) {
+		$_si_archive_layout = 'grid';
+	}
+
 	// Fetch 8 most recent sermons for the recent strip.
 	$recent_query = new WP_Query(
 		array(
@@ -73,7 +79,7 @@ function servantly_si_render_page_sermons_template(): void {
 	);
 	?>
 
-<div class="servantly-sermons-page">
+<div class="servantly-sermons-page servantly-sermons-page--<?php echo esc_attr( $_si_archive_layout ); ?>">
 
 	<?php if ( $hero_post ) : ?>
 	<!-- ═══════════════════════════════ HERO ══════════════════════════════ -->

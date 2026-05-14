@@ -57,6 +57,13 @@
 	 * Wire up all resource trigger buttons and drawers on the page.
 	 */
 	function init() {
+		// Portal all drawers to <body> so position:fixed is relative to the
+		// viewport and not trapped inside an ancestor stacking context created
+		// by CSS transforms (common in Salient / WPBakery page builder themes).
+		document.querySelectorAll( '.servantly-res-drawer' ).forEach( function ( drawer ) {
+			document.body.appendChild( drawer );
+		} );
+
 		// Trigger buttons (open drawer / follow PDF link).
 		document.querySelectorAll( '[data-res-target]' ).forEach( function ( btn ) {
 			btn.addEventListener( 'click', function ( e ) {
