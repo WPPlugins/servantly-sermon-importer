@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -296,6 +296,12 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 6. Homepage sermon hero shortcode output
 
 == Changelog ==
+
+= 2.1.1 =
+* Fix: Added `Cache-Control: no-store` response headers to the `/sermons` and `/filters` REST endpoints to prevent server-side and CDN caches (e.g. SiteGround SuperCacher) from storing empty responses and serving "No sermons found" to visitors.
+* Fix: Appended a timestamp parameter to all sermon archive AJAX requests so stale cached URLs are never reused by browsers or proxies.
+* Fix: Extended all description style CSS rules to also target `.servantly-res-drawer__body` so `ccla-*` and `servantly-desc__*` formatting applies correctly inside the resource drawer after it is portaled to `<body>`.
+* Fix: Removed an incorrectly inherited `border-left` green stripe from the resource drawer caused by the base description container styles being applied to the drawer context.
 
 = 2.1.0 =
 * Feature: New Design tab in the plugin admin with selectable layout templates for all three public surfaces — single sermon page (Classic, Hero, Minimal, Sidebar), homepage hero shortcode (Classic, Split, Cinematic, Minimal), and sermon archive page (Grid, Magazine, List).

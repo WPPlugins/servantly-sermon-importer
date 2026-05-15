@@ -40,7 +40,7 @@
 	/* ── Populate filter dropdowns via /filters endpoint ─────────────────── */
 	async function populateFilters() {
 		try {
-			const res  = await apiFetch( API + '/filters' );
+			const res  = await apiFetch( API + '/filters?_t=' + Date.now() );
 			const data = await res.json();
 
 			appendGroupedOrFlatFilterOptions( selSpeaker, data.speakers || [] );
@@ -133,7 +133,7 @@
 		activeParams = params;
 
 		try {
-			const res  = await apiFetch( API + '/sermons?' + new URLSearchParams( params ).toString() );
+			const res  = await apiFetch( API + '/sermons?' + new URLSearchParams( params ).toString() + '&_t=' + Date.now() );
 			const data = await res.json();
 
 			totalPages = data.total_pages || 1;

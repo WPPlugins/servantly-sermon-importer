@@ -223,7 +223,7 @@ class SERVANTLY_SI_REST {
 			$sermons[] = $this->format_sermon( $post );
 		}
 
-		return new WP_REST_Response(
+		$response = new WP_REST_Response(
 			array(
 				'sermons'     => $sermons,
 				'total'       => (int) $query->found_posts,
@@ -232,6 +232,12 @@ class SERVANTLY_SI_REST {
 			),
 			200
 		);
+
+		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+		$response->header( 'Pragma', 'no-cache' );
+		$response->header( 'Expires', '0' );
+
+		return $response;
 	}
 
 	/**
@@ -247,7 +253,7 @@ class SERVANTLY_SI_REST {
 		$series        = $this->get_terms_for_filter( 'servantly_si_sermon_series' );
 		$years         = $this->get_sermon_years();
 
-		return new WP_REST_Response(
+		$response = new WP_REST_Response(
 			array(
 				'speakers' => $speakers,
 				'books'    => $books,
@@ -256,6 +262,12 @@ class SERVANTLY_SI_REST {
 			),
 			200
 		);
+
+		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+		$response->header( 'Pragma', 'no-cache' );
+		$response->header( 'Expires', '0' );
+
+		return $response;
 	}
 
 	/**
