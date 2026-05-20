@@ -2,9 +2,9 @@
 Contributors: whoknewio
 Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.2 =
+* Compatibility: Tested and confirmed compatible with WordPress 7.0.
+
 = 2.1.1 =
 * Fix: Added `Cache-Control: no-store` response headers to the `/sermons` and `/filters` REST endpoints to prevent server-side and CDN caches (e.g. SiteGround SuperCacher) from storing empty responses and serving "No sermons found" to visitors.
 * Fix: Appended a timestamp parameter to all sermon archive AJAX requests so stale cached URLs are never reused by browsers or proxies.
@@ -333,6 +336,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.1.2 =
+Confirms compatibility with WordPress 7.0. No functional changes.
 
 = 2.1.0 =
 Major design release. After upgrading, visit the new Design tab to choose layout templates for each page type and fine-tune individual colors. All existing sites default to Classic layouts with no visual change unless you opt in to a new layout.
