@@ -422,7 +422,7 @@
 .servantly-card__thumb {
 	position: relative;
 	aspect-ratio: 16 / 9;
-	background: var(--servantly-navy);
+	background: var(--servantly-navy) center / cover no-repeat;
 	flex-shrink: 0;
 	overflow: hidden;
 }

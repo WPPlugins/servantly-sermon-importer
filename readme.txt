@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.3
+Stable tag: 2.1.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.4 =
+* Fix: Restored `background-size: cover` and `background-position: center` to `.servantly-card__thumb` so server-rendered cards in the Most Recent Sermons strip continue to display thumbnails correctly.
+
 = 2.1.3 =
 * Fix: Disabled the Load More button while a fetch is in progress so rapid clicks no longer get silently dropped, leaving the pagination stuck.
 * Fix: Switched sermon card thumbnails from CSS `background-image` to `<img loading="lazy">` so images off-screen are deferred by the browser instead of all firing simultaneously, which was causing images to fail silently on slower connections or after multiple Load More clicks.
@@ -341,8 +344,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Upgrade Notice ==
 
+= 2.1.4 =
+Fixes broken thumbnails in the Most Recent Sermons strip introduced in 2.1.3.
+
 = 2.1.3 =
-Fix for Load More button not responding after rapid clicks, and sermon card images not loading after multiple pages.
 
 = 2.1.2 =
 
