@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.2
+Stable tag: 2.1.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.3 =
+* Fix: Disabled the Load More button while a fetch is in progress so rapid clicks no longer get silently dropped, leaving the pagination stuck.
+* Fix: Switched sermon card thumbnails from CSS `background-image` to `<img loading="lazy">` so images off-screen are deferred by the browser instead of all firing simultaneously, which was causing images to fail silently on slower connections or after multiple Load More clicks.
+
 = 2.1.2 =
 * Compatibility: Tested and confirmed compatible with WordPress 7.0.
 
@@ -337,8 +341,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Upgrade Notice ==
 
+= 2.1.3 =
+Fix for Load More button not responding after rapid clicks, and sermon card images not loading after multiple pages.
+
 = 2.1.2 =
-Confirms compatibility with WordPress 7.0. No functional changes.
 
 = 2.1.0 =
 Major design release. After upgrading, visit the new Design tab to choose layout templates for each page type and fine-tune individual colors. All existing sites default to Classic layouts with no visual change unless you opt in to a new layout.

@@ -121,6 +121,10 @@
 		if ( isLoading ) return;
 		isLoading = true;
 
+		if ( loadMore ) {
+			loadMore.disabled = true;
+		}
+
 		if ( reset ) {
 			currentPage = 1;
 			grid.setAttribute( 'aria-busy', 'true' );
@@ -162,6 +166,9 @@
 			grid.innerHTML = '<p class="servantly-sermons__grid-error">' + ( window.servantlySermons && window.servantlySermons.loadErrorLabel ? window.servantlySermons.loadErrorLabel : 'Could not load sermons. Please try again.' ) + '</p>';
 		} finally {
 			isLoading = false;
+			if ( loadMore ) {
+				loadMore.disabled = false;
+			}
 			grid.setAttribute( 'aria-busy', 'false' );
 		}
 	}
@@ -183,12 +190,13 @@
 		a.className   = 'servantly-card';
 		a.href        = sermon.permalink;
 
-		const thumbStyle = sermon.thumbnail
-			? 'background-image:url(' + sermon.thumbnail + ')'
+		const thumbImg = sermon.thumbnail
+			? '<img src="' + escAttr( sermon.thumbnail ) + '" alt="" loading="lazy" decoding="async" class="servantly-card__thumb-img">'
 			: '';
 
 		a.innerHTML = [
-			'<div class="servantly-card__thumb" style="' + escAttr( thumbStyle ) + '">',
+			'<div class="servantly-card__thumb">',
+			thumbImg,
 			'  <span class="servantly-card__play" aria-hidden="true"><svg viewBox="0 0 60 60" width="48" height="48" xmlns="http://www.w3.org/2000/svg"><circle cx="30" cy="30" r="29" fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.85)" stroke-width="2"/><polygon points="24,18 24,42 45,30" fill="white"/></svg></span>',
 			'</div>',
 			'<div class="servantly-card__body">',

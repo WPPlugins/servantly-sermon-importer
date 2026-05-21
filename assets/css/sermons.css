@@ -422,9 +422,18 @@
 .servantly-card__thumb {
 	position: relative;
 	aspect-ratio: 16 / 9;
-	background: var(--servantly-navy) center / cover no-repeat;
+	background: var(--servantly-navy);
 	flex-shrink: 0;
 	overflow: hidden;
+}
+
+.servantly-card__thumb-img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
 }
 
 .servantly-card__play {
