@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.4
+Stable tag: 2.1.5
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -297,6 +297,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.5 =
+* Fix: Saving a sermon's speaker/book/series dropdown, meta description, or resource buttons (sermon notes, study guide, transcript) now automatically purges the page cache for that post across all major caching plugins (WP Rocket, W3 Total Cache, LiteSpeed Cache, WP Super Cache, SG Optimizer, Breeze, Cache Enabler, WP Engine). Changes are visible immediately without a manual admin cache flush.
+* Fix: Saving plugin settings that affect sermon page output (description style, layout, button labels, colour palette, scripture links) now triggers a full site cache flush automatically.
+
 = 2.1.4 =
 * Fix: Restored `background-size: cover` and `background-position: center` to `.servantly-card__thumb` so server-rendered cards in the Most Recent Sermons strip continue to display thumbnails correctly.
 
@@ -343,6 +347,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.1.5 =
+Sermon edits (speaker, description, notes/study guide buttons) now clear the page cache automatically — no more manual cache flushes after saving.
 
 = 2.1.4 =
 Fixes broken thumbnails in the Most Recent Sermons strip introduced in 2.1.3.

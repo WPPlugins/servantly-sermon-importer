@@ -70,6 +70,7 @@ class SERVANTLY_SI_Admin {
 		add_action( 'wp_ajax_servantly_si_clear_live_cache', array( $this, 'ajax_clear_live_cache' ) );
 		add_action( 'wp_ajax_servantly_si_toggle_lock', array( $this, 'ajax_toggle_lock' ) );
 		add_action( 'wp_ajax_servantly_si_preview_title_map', array( $this, 'ajax_preview_title_map' ) );
+		add_action( 'updated_option', array( $this, 'handle_option_updated' ), 10, 3 );
 		add_action( 'admin_post_' . self::BULK_MERGE_ACTION, array( $this, 'handle_bulk_tax_merge' ) );
 		add_action( 'admin_post_' . self::FIX_DUPES_ACTION, array( $this, 'handle_fix_duplicate_terms' ) );
 		register_setting(
@@ -1225,6 +1226,9 @@ class SERVANTLY_SI_Admin {
 		// Lock this post so future imports do not overwrite manual edits.
 		update_post_meta( $post_id, '_sermon_locked', '1' );
 
+		// Purge page-level caches so changes are visible immediately.
+		$this->purge_post_cache( $post_id );
+
 		wp_send_json_success( array( 'message' => __( 'Sermon saved.', 'servantly-sermon-importer' ) ) );
 	}
 
@@ -1670,6 +1674,176 @@ class SERVANTLY_SI_Admin {
 	 */
 	public function save_sermon_nonce(): string {
 		return wp_create_nonce( self::SAVE_ACTION );
+	}
+
+	/**
+	 * Purge page-level caches for a specific sermon post after edits are saved.
+	 *
+	 * WordPress's object cache (clean_post_cache) clears the in-memory lookup tables,
+	 * but page-caching plugins store rendered HTML on disk or in Varnish and need to be
+	 * told explicitly that a post has changed.  This method covers the most common
+	 * caching plugins used on WordPress church sites.
+	 *
+	 * @param int $post_id Post ID whose cached page(s) should be invalidated.
+	 * @return void
+	 */
+	private function purge_post_cache( int $post_id ): void {
+		// WordPress internal object cache.
+		clean_post_cache( $post_id );
+
+		// WP Rocket.
+		if ( function_exists( 'rocket_clean_post' ) ) {
+			rocket_clean_post( $post_id );
+		}
+
+		// W3 Total Cache.
+		if ( function_exists( 'w3tc_flush_post' ) ) {
+			w3tc_flush_post( $post_id );
+		}
+
+		// WP Super Cache.
+		if ( function_exists( 'wp_cache_post_change' ) ) {
+			wp_cache_post_change( $post_id );
+		}
+
+		// LiteSpeed Cache (action-based purge API).
+		do_action( 'litespeed_purge_post', $post_id );
+
+		// Cache Enabler.
+		do_action( 'cache_enabler_clear_post_cache', $post_id );
+
+		// Breeze (Cloudways).
+		if ( class_exists( 'Breeze_Admin' ) ) {
+			do_action( 'breeze_clear_all_cache' );
+		}
+
+		// SG Optimizer (SiteGround).
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
+
+		// WP Engine — purge the post URL from the Varnish / CDN layer.
+		if ( class_exists( 'WpeCommon' ) ) {
+			$url = get_permalink( $post_id );
+			if ( $url ) {
+				if ( method_exists( 'WpeCommon', 'purge_varnish_cache_for_url' ) ) {
+					WpeCommon::purge_varnish_cache_for_url( $url );
+				}
+				if ( method_exists( 'WpeCommon', 'purge_memcached' ) ) {
+					WpeCommon::purge_memcached();
+				}
+			}
+		}
+	}
+
+	/**
+	 * Flush the entire site page cache.
+	 *
+	 * Called when plugin settings that affect every single sermon page change
+	 * (e.g. description style, button labels, palette).
+	 *
+	 * @return void
+	 */
+	private function purge_all_caches(): void {
+		// WP Rocket.
+		if ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		}
+
+		// W3 Total Cache.
+		if ( function_exists( 'w3tc_flush_all' ) ) {
+			w3tc_flush_all();
+		}
+
+		// WP Super Cache.
+		if ( function_exists( 'wp_cache_clean_cache' ) ) {
+			global $file_prefix;
+			wp_cache_clean_cache( $file_prefix );
+		}
+
+		// LiteSpeed Cache.
+		do_action( 'litespeed_purge_all' );
+
+		// Cache Enabler.
+		do_action( 'cache_enabler_clear_site_cache' );
+
+		// Breeze (Cloudways).
+		if ( class_exists( 'Breeze_Admin' ) ) {
+			do_action( 'breeze_clear_all_cache' );
+		}
+
+		// SG Optimizer (SiteGround).
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
+
+		// WP Engine.
+		if ( class_exists( 'WpeCommon' ) ) {
+			if ( method_exists( 'WpeCommon', 'purge_varnish_cache' ) ) {
+				WpeCommon::purge_varnish_cache();
+			}
+			if ( method_exists( 'WpeCommon', 'purge_memcached' ) ) {
+				WpeCommon::purge_memcached();
+			}
+		}
+	}
+
+	/**
+	 * Purge the site cache whenever plugin settings that affect sermon page output change.
+	 *
+	 * Fields like description_style, single_sermon_layout, resource button labels, and the
+	 * colour palette all render server-side into every single sermon page.  A site-wide flush
+	 * ensures visitors see the updated output without a manual cache clear.
+	 *
+	 * Hooked to `updated_option` (fires after the option is saved).
+	 *
+	 * @param string $option    Option name that was updated.
+	 * @param mixed  $old_value Previous value.
+	 * @param mixed  $new_value New value.
+	 * @return void
+	 */
+	public function handle_option_updated( string $option, $old_value, $new_value ): void {
+		if ( self::OPTION_NAME !== $option ) {
+			return;
+		}
+
+		// Settings whose values are rendered into single sermon page HTML.
+		$front_end_keys = array(
+			'description_style',
+			'single_sermon_layout',
+			'hero_shortcode_layout',
+			'archive_layout',
+			'scripture_link_enabled',
+			'scripture_link_translation',
+			'resource_mp3_label',
+			'resource_notes_label',
+			'resource_transcript_label',
+			'load_more_label',
+			'all_sermons_label',
+			'sermon_details_label',
+			'most_recent_heading',
+			'library_heading',
+			'sort_name_label',
+			'no_results_label',
+			'load_error_label',
+			'resource_btn_style',
+			'resource_btn_custom_bg',
+			'resource_btn_custom_text',
+			'frontend_palette',
+			'palette_custom',
+			'single_bg_color',
+			'hero_label',
+		);
+
+		$old = is_array( $old_value ) ? $old_value : array();
+		$new = is_array( $new_value ) ? $new_value : array();
+
+		foreach ( $front_end_keys as $key ) {
+			if ( ( $old[ $key ] ?? null ) !== ( $new[ $key ] ?? null ) ) {
+				$this->purge_all_caches();
+				return;
+			}
+		}
 	}
 
 	/**
