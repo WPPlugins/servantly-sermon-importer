@@ -1684,6 +1684,10 @@ class SERVANTLY_SI_Admin {
 	 * told explicitly that a post has changed.  This method covers the most common
 	 * caching plugins used on WordPress church sites.
 	 *
+	 * IMPORTANT: Every purge call here must target the individual post URL only.
+	 * Passing no URL to SG Optimizer or firing breeze_clear_all_cache would flush
+	 * the entire site, including the homepage, on every single sermon save.
+	 *
 	 * @param int $post_id Post ID whose cached page(s) should be invalidated.
 	 * @return void
 	 */
@@ -1712,19 +1716,20 @@ class SERVANTLY_SI_Admin {
 		// Cache Enabler.
 		do_action( 'cache_enabler_clear_post_cache', $post_id );
 
-		// Breeze (Cloudways).
-		if ( class_exists( 'Breeze_Admin' ) ) {
-			do_action( 'breeze_clear_all_cache' );
+		$url = get_permalink( $post_id );
+
+		// Breeze (Cloudways) — purge the individual post URL only.
+		if ( $url && class_exists( 'Breeze_Admin' ) ) {
+			do_action( 'breeze_clear_url_cache', $url );
 		}
 
-		// SG Optimizer (SiteGround).
-		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
-			sg_cachepress_purge_cache();
+		// SG Optimizer (SiteGround) — pass the URL so only that page is purged, not the whole site.
+		if ( $url && function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache( $url );
 		}
 
 		// WP Engine — purge the post URL from the Varnish / CDN layer.
 		if ( class_exists( 'WpeCommon' ) ) {
-			$url = get_permalink( $post_id );
 			if ( $url ) {
 				if ( method_exists( 'WpeCommon', 'purge_varnish_cache_for_url' ) ) {
 					WpeCommon::purge_varnish_cache_for_url( $url );

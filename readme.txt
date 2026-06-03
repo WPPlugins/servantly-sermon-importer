@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.5
+Stable tag: 2.1.6
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -288,14 +288,33 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Screenshots ==
 
-1. Sermon archive with filterable library by speaker, book, and series
-2. Watch Online page with live stream detection active
-3. Admin sermon management with inline editing
-4. Service times configuration
-5. Auto-import settings with scheduling controls
-6. Homepage sermon hero shortcode output
+1. Homepage sermon hero — [servantly_latest_sermon] shortcode output
+2. Sermon archive page — built-in page template with filterable library
+3. Single sermon page with video embed, description, and scripture reference
+4. Single sermon page with study guide sidebar open — custom button label and HTML resource
+5. Teaching library with filterable dropdowns for speaker, book, series, and year
+6. Watch Online page with live stream detection active — [servantly_watch] shortcode output
+7. Manage Sermons tab — description row expanded showing meta description and content editor
+8. Manage Sermons tab — resources row expanded with HTML content entered
+9. Import tab — connected channel ID with manual Import Latest and Import Full Channel buttons
+10. Auto-Import tab — enabled with weekly schedule configured and last run status
+11. Service Times tab — recurring service times entered with YouTube live detection window settings
+12. Service Times tab — live checks running with latest live probe results displayed
+13. Settings tab — YouTube API key, channel ID, sermon page background color, scripture links translation, and homepage hero label
+14. Settings tab — Watch online page URL, live chat toggle, speaker name options, meta description source, teaching library speaker order, comments policy, and front-end color palette
+15. Settings tab — archive page labels, download button labels, and load more button customization
+16. Settings tab — All Sermons button style, live stream cache controls, and shortcode setup guide for archive, hero, and Watch page
+17. Bulk & Titles tab — Tool 1: merge duplicate taxonomy terms
+18. Bulk & Titles tab — Tool 3: auto-merge duplicate taxonomy terms
+19. Bulk & Titles tab — Tool 2: delimiter-based YouTube title to sermon fields mapping with live preview
+20. Design tab — layout selector for single sermon page, homepage hero shortcode, and sermon archive page
+21. Design tab — sermon description style selector and color palette presets with individual color overrides
+22. Design tab — individual color overrides for backgrounds, surfaces, typography, badges, overlays, and Watch page elements
 
 == Changelog ==
+
+= 2.1.6 =
+* Fix: `purge_post_cache()` was calling `sg_cachepress_purge_cache()` with no arguments and firing `breeze_clear_all_cache` on every single sermon save, which flushed the entire site cache (including the homepage) instead of only the saved sermon's page. Both calls now pass the specific post URL so only that page is invalidated.
 
 = 2.1.5 =
 * Fix: Saving a sermon's speaker/book/series dropdown, meta description, or resource buttons (sermon notes, study guide, transcript) now automatically purges the page cache for that post across all major caching plugins (WP Rocket, W3 Total Cache, LiteSpeed Cache, WP Super Cache, SG Optimizer, Breeze, Cache Enabler, WP Engine). Changes are visible immediately without a manual admin cache flush.
