@@ -35,6 +35,13 @@ class SERVANTLY_SI_Admin {
 	private const SHIELD_PRO_PLUGIN = 'whoknew-shield-pro/whoknew-shield-pro.php';
 
 	/**
+	 * WhoKnew Signal Pro plugin basename (must match Pro main file path).
+	 *
+	 * @var string
+	 */
+	private const SIGNAL_PRO_PLUGIN = 'whoknew-signal-push-notifications-pro/whoknew-signal-push-notifications-pro.php';
+
+	/**
 	 * Whether to show the in-admin WhoKnew Shield™ upsell tab.
 	 *
 	 * Hidden when Shield Pro is active and the license is usable (`active` or
@@ -60,11 +67,38 @@ class SERVANTLY_SI_Admin {
 	}
 
 	/**
+	 * Whether to show the in-admin WhoKnew Signal™ upsell tab.
+	 *
+	 * Hidden when Signal Pro is active and the license is usable (`active` or
+	 * `expired_grace`), using options written by Signal Pro — no remote calls here.
+	 */
+	public static function should_show_signal_upsell_tab(): bool {
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		if ( ! is_plugin_active( self::SIGNAL_PRO_PLUGIN ) ) {
+			return true;
+		}
+
+		$status = (string) get_option( 'wkspnpro_license_status', '' );
+		if ( in_array( $status, array( 'active', 'expired_grace' ), true ) ) {
+			return false;
+		}
+
+		$cached = get_option( 'wkspnpro_license_valid', false );
+
+		return ! filter_var( $cached, FILTER_VALIDATE_BOOLEAN );
+	}
+
+	/**
 	 * Register Settings API fields and AJAX handlers. Called on `admin_init`.
 	 */
 	public function register(): void {
 		add_action( 'load-toplevel_page_servantly-sermon-importer', array( $this, 'maybe_redirect_hidden_shield_tab' ) );
+		add_action( 'load-toplevel_page_servantly-sermon-importer', array( $this, 'maybe_redirect_hidden_signal_tab' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_shield_tab_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_signal_tab_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'wp_ajax_' . self::SAVE_ACTION, array( $this, 'ajax_save_sermon' ) );
 		add_action( 'wp_ajax_servantly_si_clear_live_cache', array( $this, 'ajax_clear_live_cache' ) );
@@ -782,6 +816,34 @@ class SERVANTLY_SI_Admin {
 	}
 
 	/**
+	 * Enqueue fonts and CSS for the Signal upsell tab, only when that tab is active.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 */
+	public function enqueue_signal_tab_assets( string $hook_suffix ): void {
+		if ( 'toplevel_page_servantly-sermon-importer' !== $hook_suffix ) {
+			return;
+		}
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'signal' !== $tab || ! self::should_show_signal_upsell_tab() ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'servantly-si-signal-tab-fonts',
+			'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=DM+Sans:ital,wght@0,300;0,400;0,600;0,700;0,800;1,300&display=swap',
+			array(),
+			SERVANTLY_SI_VERSION
+		);
+		wp_enqueue_style(
+			'servantly-si-signal-tab',
+			SERVANTLY_SI_URL . 'assets/css/admin-signal-tab.css',
+			array( 'servantly-si-signal-tab-fonts' ),
+			SERVANTLY_SI_VERSION
+		);
+	}
+
+	/**
 	 * Enqueue admin CSS and JS for all plugin admin page tabs.
 	 *
 	 * @param string $hook_suffix Current admin page hook suffix.
@@ -921,6 +983,21 @@ class SERVANTLY_SI_Admin {
 
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( 'shield' === $tab && ! self::should_show_shield_upsell_tab() ) {
+			wp_safe_redirect( admin_url( 'admin.php?page=servantly-sermon-importer&tab=manage' ) );
+			exit;
+		}
+	}
+
+	/**
+	 * If the Signal upsell tab is hidden, redirect ?tab=signal away from a blank state.
+	 */
+	public function maybe_redirect_hidden_signal_tab(): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			return;
+		}
+
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'signal' === $tab && ! self::should_show_signal_upsell_tab() ) {
 			wp_safe_redirect( admin_url( 'admin.php?page=servantly-sermon-importer&tab=manage' ) );
 			exit;
 		}

@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.6
+Stable tag: 2.1.7
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -312,6 +312,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 22. Design tab — individual color overrides for backgrounds, surfaces, typography, badges, overlays, and Watch page elements
 
 == Changelog ==
+
+= 2.1.7 =
+* New: Added an optional informational tab introducing WhoKnew Signal™, a companion plugin for self-hosted web push notifications. The tab is hidden automatically when Signal Pro is installed with an active license.
 
 = 2.1.6 =
 * Fix: `purge_post_cache()` was calling `sg_cachepress_purge_cache()` with no arguments and firing `breeze_clear_all_cache` on every single sermon save, which flushed the entire site cache (including the homepage) instead of only the saved sermon's page. Both calls now pass the specific post URL so only that page is invalidated.

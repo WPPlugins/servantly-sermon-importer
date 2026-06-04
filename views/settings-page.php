@@ -67,6 +67,12 @@ function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Adm
 			class="nav-tab <?php echo 'shield' === $active_tab ? 'nav-tab-active' : ''; ?>"
 		><?php echo esc_html( __( '🛡️ Protect Your Church', 'servantly-sermon-importer' ) ); ?></a>
 		<?php endif; ?>
+		<?php if ( SERVANTLY_SI_Admin::should_show_signal_upsell_tab() ) : ?>
+		<a
+			href="<?php echo esc_url( admin_url( 'admin.php?page=servantly-sermon-importer&tab=signal' ) ); ?>"
+			class="nav-tab <?php echo 'signal' === $active_tab ? 'nav-tab-active' : ''; ?>"
+		><?php echo esc_html( __( '📣 Notify Your Congregation', 'servantly-sermon-importer' ) ); ?></a>
+		<?php endif; ?>
 	</nav>
 
 	<?php if ( 'settings' === $active_tab ) : ?>
@@ -272,6 +278,13 @@ function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Adm
 		<?php
 		require_once SERVANTLY_SI_DIR . 'views/shield-tab.php';
 		servantly_si_render_shield_tab();
+		?>
+
+	<?php elseif ( 'signal' === $active_tab && SERVANTLY_SI_Admin::should_show_signal_upsell_tab() ) : ?>
+
+		<?php
+		require_once SERVANTLY_SI_DIR . 'views/signal-tab.php';
+		servantly_si_render_signal_tab();
 		?>
 
 	<?php endif; ?>
