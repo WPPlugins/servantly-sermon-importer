@@ -1,0 +1,546 @@
+<?php
+/**
+ * Orchestrates fetching from YouTube and creating WordPress posts.
+ *
+ * @package Servantly_Sermon_Importer
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Handles the full import pipeline: fetch → parse → insert standard WP posts.
+ *
+ * Sermons are created as post_type=post, assigned to the "Sermons" category,
+ * and tagged with sermon_speaker, sermon_book, and sermon_series taxonomies.
+ * This keeps them compatible with Search & Filter without a custom post type.
+ */
+class SERVANTLY_SI_Importer {
+
+	/**
+	 * Newest videos to fetch for auto-import and the "latest" manual run (2 × 50 playlist items).
+	 * Full manual import passes null to the YouTube layer for no limit.
+	 */
+	public const RECENT_IMPORT_MAX_VIDEOS = 100;
+
+	/**
+	 * YouTube API wrapper instance.
+	 *
+	 * @var SERVANTLY_SI_YouTube_API
+	 */
+	private SERVANTLY_SI_YouTube_API $youtube;
+
+	/**
+	 * Title parser instance.
+	 *
+	 * @var SERVANTLY_SI_Title_Parser
+	 */
+	private SERVANTLY_SI_Title_Parser $parser;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param SERVANTLY_SI_YouTube_API  $youtube YouTube API wrapper.
+	 * @param SERVANTLY_SI_Title_Parser $parser  Title parser.
+	 */
+	public function __construct( SERVANTLY_SI_YouTube_API $youtube, SERVANTLY_SI_Title_Parser $parser ) {
+		$this->youtube = $youtube;
+		$this->parser  = $parser;
+	}
+
+	/**
+	 * Run the import. Returns a results summary or WP_Error.
+	 *
+	 * @param int|null $max_videos Pass self::RECENT_IMPORT_MAX_VIDEOS (or another cap) to only scan
+	 *                               the newest uploads; null = entire uploads playlist.
+	 * @return array{created: int, skipped: int, errors: string[], scope: 'recent'|'full'}|WP_Error
+	 */
+	public function run( ?int $max_videos = null ) {
+		$videos = $this->youtube->get_all_videos( $max_videos );
+
+		if ( is_wp_error( $videos ) ) {
+			return $videos;
+		}
+
+		$created = 0;
+		$skipped = 0;
+		$errors  = array();
+
+		foreach ( $videos as $video ) {
+			$result = $this->import_video( $video );
+
+			if ( is_wp_error( $result ) ) {
+				$errors[] = sprintf(
+					/* translators: 1: video title, 2: error message */
+					__( '"%1$s": %2$s', 'servantly-sermon-importer' ),
+					esc_html( $video['title'] ),
+					$result->get_error_message()
+				);
+			} elseif ( 'skipped' === $result ) {
+				++$skipped;
+			} else {
+				++$created;
+			}
+		}
+
+		$result = array(
+			'created' => $created,
+			'skipped' => $skipped,
+			'errors'  => $errors,
+			'scope'   => null !== $max_videos ? 'recent' : 'full',
+		);
+
+		// Purge page caches only when new posts were actually created so that
+		// cron imports that find nothing new never touch the cache at all.
+		if ( $created > 0 ) {
+			$this->purge_page_caches();
+		}
+
+		/**
+		 * Fires after a Servantly import completes.
+		 *
+		 * @param array{created:int,skipped:int,errors:string[],scope:string} $result Import summary.
+		 */
+		do_action( 'servantly_si_after_import', $result );
+
+		return $result;
+	}
+
+	/**
+	 * Purge the page cache across all known caching plugins and hosting environments.
+	 *
+	 * Every check is a no-op when the corresponding plugin/host is not present,
+	 * so this is safe to call on any WordPress install. CSS/JS minification caches
+	 * are intentionally left alone — new sermon posts do not change site assets.
+	 * A custom action `servantly_si_after_cache_purge` is fired last so site owners
+	 * can hook in any additional cache layers not covered here.
+	 */
+	private function purge_page_caches(): void {
+		// WordPress object cache (Redis, Memcached, APCu, etc.).
+		wp_cache_flush();
+
+		// SiteGround Speed Optimizer.
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
+
+		// WP Rocket.
+		if ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		}
+
+		// LiteSpeed Cache.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
+		do_action( 'litespeed_purge_all' );
+
+		// W3 Total Cache.
+		if ( function_exists( 'w3tc_flush_all' ) ) {
+			w3tc_flush_all();
+		}
+
+		// WP Super Cache.
+		if ( function_exists( 'wp_cache_clear_cache' ) ) {
+			wp_cache_clear_cache();
+		}
+
+		// WP Fastest Cache.
+		if ( function_exists( 'wpfc_clear_all_cache' ) ) {
+			wpfc_clear_all_cache();
+		}
+
+		// Autoptimize (CSS/JS minification — clears its own asset cache).
+		if ( class_exists( 'AutoptimizeCache' ) && method_exists( 'AutoptimizeCache', 'clearall' ) ) {
+			AutoptimizeCache::clearall();
+		}
+
+		// Breeze (Cloudways).
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
+		do_action( 'breeze_clear_all_cache' );
+
+		// Hummingbird (WPMU Dev).
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
+		do_action( 'wphb_clear_page_cache' );
+
+		// Cachify.
+		if ( function_exists( 'cachify_flush_cache' ) ) {
+			cachify_flush_cache();
+		}
+
+		// Comet Cache / ZenCache.
+		if ( class_exists( 'comet_cache' ) && method_exists( 'comet_cache', 'clear' ) ) {
+			comet_cache::clear();
+		}
+
+		// Swift Performance Lite / Pro.
+		if ( class_exists( 'Swift_Performance_Cache' ) && method_exists( 'Swift_Performance_Cache', 'clear_all_cache' ) ) {
+			Swift_Performance_Cache::clear_all_cache();
+		}
+
+		// Kinsta MU cache (available on Kinsta hosting).
+		if ( isset( $GLOBALS['kinsta_cache'] ) && is_object( $GLOBALS['kinsta_cache'] )
+			&& isset( $GLOBALS['kinsta_cache']->kinsta_cache_purge )
+			&& method_exists( $GLOBALS['kinsta_cache']->kinsta_cache_purge, 'purge_complete_caches' )
+		) {
+			$GLOBALS['kinsta_cache']->kinsta_cache_purge->purge_complete_caches();
+		}
+
+		// Nginx Cache (nginx-helper plugin).
+		if ( function_exists( 'rt_nginx_helper_purge_all' ) ) {
+			rt_nginx_helper_purge_all();
+		}
+
+		/**
+		 * Fires after Servantly purges all known page caches following a successful import.
+		 * Hook here to purge any additional cache layers not covered above (e.g. custom CDNs).
+		 */
+		do_action( 'servantly_si_after_cache_purge' );
+	}
+
+	/**
+	 * Parse YouTube title using optional delimiter map, then built-in parser, then filter.
+	 *
+	 * @param string $title    Video title.
+	 * @param string $video_id YouTube video ID.
+	 * @return array<string, mixed>
+	 */
+	private function parse_video_title( string $title, string $video_id ): array {
+		$opts = get_option( 'servantly_si_options', array() );
+
+		$parsed = null;
+		if ( class_exists( 'SERVANTLY_SI_Title_Map' ) ) {
+			$parsed = SERVANTLY_SI_Title_Map::try_parse( $title, is_array( $opts ) ? $opts : array() );
+		}
+
+		if ( null === $parsed ) {
+			$parsed = $this->parser->parse( $title );
+		}
+
+		/**
+		 * Filter parsed sermon metadata from a YouTube title.
+		 *
+		 * @param array<string,mixed> $parsed   Parsed fields.
+		 * @param string              $title    Original title.
+		 * @param string              $video_id YouTube video ID.
+		 */
+		return apply_filters( 'servantly_si_parsed_title', $parsed, $title, $video_id );
+	}
+
+	/**
+	 * Import or refresh a single video as a sermon post.
+	 *
+	 * @param array<string, string> $video Video payload from API.
+	 * @return int|string|WP_Error Post ID, 'skipped', or error.
+	 */
+	private function import_video( array $video ) {
+		// Skip if a post with this video ID already exists.
+		$existing = get_posts(
+			array(
+				'post_type'      => 'post',
+				'posts_per_page' => 1,
+				'post_status'    => 'any',
+				// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Intentional; field should be indexed on high-volume installs.
+				'meta_key'       => 'sermon_video_id',
+				'meta_value'     => $video['video_id'],
+				// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'fields'         => 'ids',
+			)
+		);
+
+		if ( ! empty( $existing ) ) {
+			$existing_id = (int) $existing[0];
+			$parsed      = $this->parse_video_title( $video['title'], $video['video_id'] );
+
+			if ( ! get_post_meta( $existing_id, '_sermon_locked', true ) ) {
+				// Unlocked: refresh title, excerpt, taxonomy terms, and meta.
+				wp_update_post(
+					array(
+						'ID'           => $existing_id,
+						'post_title'   => $parsed['sermon_title'],
+						'post_excerpt' => $this->build_sermon_excerpt( $parsed, $video ),
+					)
+				);
+				$this->update_terms_and_meta( $existing_id, $video, $parsed );
+			}
+			return 'skipped';
+		}
+
+		$parsed    = $this->parse_video_title( $video['title'], $video['video_id'] );
+		$post_date = $this->format_date( $video['published'] );
+		$content   = $this->build_post_content( $video );
+
+		$post_id = wp_insert_post(
+			array(
+				'post_type'      => 'post',
+				'post_title'     => $parsed['sermon_title'],
+				'post_content'   => $content,
+				'post_excerpt'   => $this->build_sermon_excerpt( $parsed, $video ),
+				'post_status'    => 'publish',
+				'post_date'      => $post_date,
+				'post_author'    => get_current_user_id(),
+				'comment_status' => 'closed',
+				'ping_status'    => 'closed',
+			),
+			true
+		);
+
+		if ( is_wp_error( $post_id ) ) {
+			return $post_id;
+		}
+
+		// Assign to the "Sermons" category — create it if it doesn't exist yet.
+		$sermons_cat_id = $this->get_or_create_sermons_category();
+		if ( $sermons_cat_id > 0 ) {
+			wp_set_post_categories( $post_id, array( $sermons_cat_id ) );
+		}
+
+		$this->update_terms_and_meta( $post_id, $video, $parsed );
+
+		return $post_id;
+	}
+
+	/**
+	 * Write (or refresh) taxonomy terms and post meta for a given sermon post.
+	 *
+	 * Called both on first import and on subsequent re-imports for non-locked posts.
+	 *
+	 * @param int                   $post_id Post ID to update.
+	 * @param array<string, string> $video   Video data from SERVANTLY_SI_YouTube_API.
+	 * @param array<string, string> $parsed  Parsed metadata from SERVANTLY_SI_Title_Parser.
+	 */
+	private function update_terms_and_meta( int $post_id, array $video, array $parsed ): void {
+		// Store post meta.
+		$meta_map = array(
+			'sermon_video_id'    => $video['video_id'],
+			'sermon_youtube_url' => $video['youtube_url'],
+			'sermon_embed_url'   => $video['embed_url'],
+			'sermon_thumbnail'   => $video['thumbnail'],
+			'sermon_scripture'   => $parsed['scripture'],
+			'sermon_description' => $video['description'],
+		);
+
+		foreach ( $meta_map as $key => $value ) {
+			if ( '' !== $value ) {
+				update_post_meta( $post_id, $key, $value );
+			}
+		}
+
+		// Assign custom taxonomy terms.
+		// Pass term IDs instead of name strings when the term already exists so WordPress
+		// never has to run term_exists() against a cold cache and accidentally creates a duplicate.
+		$speaker = $this->normalize_speaker_for_import( $parsed['speaker'] );
+		if ( '' !== $speaker ) {
+			wp_set_object_terms( $post_id, $this->resolve_term_id( $speaker, 'servantly_si_sermon_speaker' ), 'servantly_si_sermon_speaker' );
+		}
+
+		if ( '' !== $parsed['book'] ) {
+			wp_set_object_terms( $post_id, $this->resolve_term_id( $parsed['book'], 'servantly_si_sermon_book' ), 'servantly_si_sermon_book' );
+		}
+
+		if ( '' !== $parsed['series'] ) {
+			wp_set_object_terms( $post_id, $this->resolve_term_id( $parsed['series'], 'servantly_si_sermon_series' ), 'servantly_si_sermon_series' );
+		}
+
+		// Convert YouTube hashtags to standard WP post_tags (append, don't replace).
+		if ( ! empty( $parsed['hashtags'] ) ) {
+			wp_set_object_terms( $post_id, $parsed['hashtags'], 'post_tag', true );
+		}
+	}
+
+	/**
+	 * Resolve a term name to an existing term ID so WordPress never creates a duplicate.
+	 *
+	 * When wp_set_object_terms() receives a string it internally calls term_exists(), which
+	 * uses a transient cache. If the cache is cold (after a purge) or two cron imports overlap,
+	 * term_exists() can return false for a term that already exists and WordPress creates a
+	 * second term with the same name. Passing an integer ID bypasses that lookup entirely.
+	 *
+	 * If multiple terms with the same name already exist (a previous duplicate), the one with
+	 * the highest post count is treated as canonical and its ID is returned so future imports
+	 * naturally consolidate onto it.
+	 *
+	 * @param string $name     Term name to resolve.
+	 * @param string $taxonomy Target taxonomy slug.
+	 * @return int|string      Integer term_id when the term exists, original string when it does not.
+	 */
+	private function resolve_term_id( string $name, string $taxonomy ) {
+		if ( '' === $name ) {
+			return $name;
+		}
+
+		$found = get_terms(
+			array(
+				'taxonomy'               => $taxonomy,
+				'name'                   => $name,
+				'hide_empty'             => false,
+				'number'                 => 0,
+				'update_term_meta_cache' => false,
+			)
+		);
+
+		if ( is_wp_error( $found ) || empty( $found ) ) {
+			return $name;
+		}
+
+		if ( 1 === count( $found ) ) {
+			return (int) $found[0]->term_id;
+		}
+
+		// Multiple terms share this name; pick the one with the most posts as canonical.
+		usort(
+			$found,
+			static function ( $a, $b ) {
+				return (int) $b->count - (int) $a->count;
+			}
+		);
+
+		return (int) $found[0]->term_id;
+	}
+
+	/**
+	 * Optionally strip a leading “Pastor ” from the speaker string before assigning sermon_speaker.
+	 *
+	 * @param string $speaker Raw speaker from the title parser.
+	 * @return string Sanitized speaker for taxonomy, or empty string.
+	 */
+	private function normalize_speaker_for_import( string $speaker ): string {
+		$opts  = get_option( 'servantly_si_options', array() );
+		$strip = ! empty( $opts['strip_pastor_prefix_on_import'] ) && '1' === $opts['strip_pastor_prefix_on_import'];
+
+		if ( ! $strip ) {
+			return $speaker;
+		}
+
+		$s = trim( $speaker );
+		if ( '' === $s ) {
+			return '';
+		}
+
+		$out = preg_replace( '/^Pastor\s+/iu', '', $s );
+
+		if ( ! is_string( $out ) ) {
+			return $speaker;
+		}
+
+		return sanitize_text_field( trim( $out ) );
+	}
+
+	/**
+	 * Get the ID of the "Sermons" category, creating it if it doesn't exist.
+	 *
+	 * @return int Category ID, or 0 on failure.
+	 */
+	private function get_or_create_sermons_category(): int {
+		$cat = get_category_by_slug( 'sermons' );
+
+		if ( $cat instanceof WP_Term ) {
+			return (int) $cat->term_id;
+		}
+
+		$result = wp_insert_category(
+			array(
+				'cat_name'          => __( 'Sermons', 'servantly-sermon-importer' ),
+				'category_nicename' => 'sermons',
+			)
+		);
+
+		return is_int( $result ) && $result > 0 ? $result : 0;
+	}
+
+	/**
+	 * Build Gutenberg block content for the sermon post.
+	 *
+	 * @param array<string, string> $video Video data from SERVANTLY_SI_YouTube_API.
+	 * @return string Post content with WP embed block and optional description paragraph.
+	 */
+	/**
+	 * Build a clean post excerpt from parsed sermon fields and, when structured
+	 * data is sparse, the opening sentence of the YouTube description.
+	 *
+	 * Priority:
+	 *  1. Structured fields (title + scripture + speaker) when more than one present.
+	 *  2. First clean sentence of the description when it is not a URL or boilerplate.
+	 *  3. Just the sermon/video title — always better than a raw YouTube description.
+	 *
+	 * @param array<string,string> $parsed Parsed fields from parse_video_title().
+	 * @param array<string,string> $video  Raw video payload from the YouTube API.
+	 * @return string Plain-text excerpt, max ~160 characters.
+	 */
+	private function build_sermon_excerpt( array $parsed, array $video ): string {
+		$opts   = get_option( 'servantly_si_options', array() );
+		$source = isset( $opts['import_excerpt_source'] ) ? (string) $opts['import_excerpt_source'] : 'structured';
+
+		if ( 'youtube_description' === $source ) {
+			return substr( trim( $video['description'] ?? '' ), 0, 500 );
+		}
+
+		$parts = array_filter(
+			array(
+				$parsed['sermon_title'] ?? '',
+				$parsed['scripture'] ?? '',
+				$parsed['speaker'] ?? '',
+			)
+		);
+
+		if ( count( $parts ) > 1 ) {
+			return implode( ' — ', $parts );
+		}
+
+		$desc = trim( $video['description'] ?? '' );
+		if ( '' !== $desc && ! preg_match( '#^https?://#', $desc ) ) {
+			$sentences = preg_split( '/(?<=[.!?])\s+/u', $desc, 2 );
+			$first     = $sentences[0] ?? '';
+			if ( strlen( $first ) >= 20 && strlen( $first ) <= 160 ) {
+				return $first;
+			}
+		}
+
+		return implode( ' — ', $parts );
+	}
+
+	/**
+	 * Build the post content block markup: a YouTube embed block followed by
+	 * the first 500 characters of the video description as a paragraph block.
+	 *
+	 * @param array<string,string> $video Video payload from SERVANTLY_SI_YouTube_API.
+	 * @return string Serialized block markup for post_content.
+	 */
+	private function build_post_content( array $video ): string {
+		$url   = esc_url( $video['youtube_url'] );
+		$embed = sprintf(
+			'<!-- wp:embed {"url":"%1$s","type":"video","providerNameSlug":"youtube","responsive":true} -->' . "\n" .
+			'<figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube">' .
+			'<div class="wp-block-embed__wrapper">' . "\n" .
+			'%1$s' . "\n" .
+			'</div></figure>' . "\n" .
+			'<!-- /wp:embed -->',
+			$url
+		);
+
+		$description = '';
+		if ( '' !== $video['description'] ) {
+			$description = "\n\n" . sprintf(
+				'<!-- wp:paragraph --><p>%s</p><!-- /wp:paragraph -->',
+				wp_kses_post( substr( $video['description'], 0, 500 ) )
+			);
+		}
+
+		return $embed . $description;
+	}
+
+	/**
+	 * Convert a YouTube ISO 8601 date string to MySQL datetime format.
+	 *
+	 * @param string $published_at Date string from YouTube (e.g. "2024-01-15T18:00:00Z").
+	 * @return string MySQL-formatted datetime or empty string.
+	 */
+	private function format_date( string $published_at ): string {
+		if ( '' === $published_at ) {
+			return '';
+		}
+
+		$timestamp = strtotime( $published_at );
+
+		return $timestamp ? gmdate( 'Y-m-d H:i:s', $timestamp ) : '';
+	}
+}

@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.8
+Stable tag: 2.1.9
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -310,8 +310,14 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 20. Design tab — layout selector for single sermon page, homepage hero shortcode, and sermon archive page
 21. Design tab — sermon description style selector and color palette presets with individual color overrides
 22. Design tab — individual color overrides for backgrounds, surfaces, typography, badges, overlays, and Watch page elements
+23. Homepage sermon hero — [servantly_latest_sermon] shortcode output with live stream active
+24. Watch Online page — [servantly_watch] shortcode with a live sermon in progress
+25. Watch Online page — live sermon in progress with the YouTube live chat panel open
 
 == Changelog ==
+
+= 2.1.9 =
+* New: Added screenshots 23–25 showing live stream states for the homepage hero and Watch Online page.
 
 = 2.1.8 =
 * Fix: Improved copy on the WhoKnew Signal informational tab.

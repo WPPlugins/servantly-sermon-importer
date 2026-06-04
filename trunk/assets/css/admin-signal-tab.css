@@ -1,0 +1,436 @@
+/**
+ * WhoKnew Signal upsell — Sermon Importer admin tab only.
+ * Adapted from whoknew.io marketing patterns; scoped under .servantly-signal-upsell.
+ */
+
+.servantly-signal-upsell {
+	--servantly-sg-ink: #0a0a0f;
+	--servantly-sg-panel: #0f0f18;
+	--servantly-sg-border: #1e1e2a;
+	--servantly-sg-blue: #4f7fff;
+	--servantly-sg-blue-bright: #7ba7ff;
+	--servantly-sg-gold: #ffb71e;
+	box-sizing: border-box;
+	margin: 8px -12px 24px -12px;
+	max-width: none;
+}
+
+.servantly-signal-upsell *,
+.servantly-signal-upsell *::before,
+.servantly-signal-upsell *::after {
+	box-sizing: border-box;
+}
+
+.servantly-signal-upsell .servantly-signal-wrap {
+	background: var(--servantly-sg-ink);
+	padding: 0 0 72px;
+	position: relative;
+	overflow: hidden;
+	font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+	border-radius: 16px;
+	border: 1px solid rgba(255, 255, 255, 0.06);
+	box-shadow:
+		0 24px 80px rgba(0, 0, 0, 0.35),
+		0 0 0 1px rgba(79, 127, 255, 0.06);
+}
+
+.servantly-signal-upsell .servantly-signal-wrap::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-image:
+		linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+	background-size: 32px 32px;
+	pointer-events: none;
+}
+
+.servantly-signal-upsell .servantly-signal-wrap::after {
+	content: "";
+	position: absolute;
+	top: -80px;
+	right: -60px;
+	width: 420px;
+	height: 420px;
+	background: radial-gradient(circle, rgba(79, 127, 255, 0.12) 0%, transparent 70%);
+	pointer-events: none;
+}
+
+.servantly-signal-upsell .servantly-signal-inner::before {
+	content: "";
+	position: absolute;
+	bottom: 40px;
+	left: -80px;
+	width: 300px;
+	height: 300px;
+	background: radial-gradient(circle, rgba(123, 167, 255, 0.1) 0%, transparent 65%);
+	pointer-events: none;
+	z-index: 0;
+}
+
+.servantly-signal-upsell .servantly-signal-accent-bar {
+	position: relative;
+	z-index: 2;
+	height: 5px;
+	background: linear-gradient(90deg, #4f7fff 0%, #7ba7ff 45%, #ffb71e 100%);
+	border-radius: 16px 16px 0 0;
+}
+
+.servantly-signal-upsell .servantly-signal-inner {
+	position: relative;
+	z-index: 1;
+	max-width: 1100px;
+	margin: 0 auto;
+	padding: 56px 48px 0;
+}
+
+.servantly-signal-upsell .servantly-signal-header {
+	position: relative;
+	z-index: 1;
+	max-width: 820px;
+	margin: 0 0 48px;
+}
+
+.servantly-signal-upsell .servantly-signal-eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 18px;
+}
+
+.servantly-signal-upsell .servantly-signal-eyebrow-bar {
+	display: inline-block;
+	width: 32px;
+	height: 2px;
+	background: var(--servantly-sg-blue);
+}
+
+.servantly-signal-upsell .servantly-signal-eyebrow-label {
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+	color: var(--servantly-sg-blue);
+}
+
+.servantly-signal-upsell .servantly-signal-title {
+	font-family: "Barlow Condensed", system-ui, sans-serif;
+	font-size: clamp(40px, 5vw, 68px);
+	font-weight: 900;
+	line-height: 0.95;
+	letter-spacing: -0.02em;
+	text-transform: uppercase;
+	color: #fff;
+	margin: 0 0 20px;
+	padding: 0;
+	border: none;
+}
+
+.servantly-signal-upsell .servantly-signal-title em {
+	font-style: italic;
+	color: var(--servantly-sg-blue-bright);
+}
+
+.servantly-signal-upsell .servantly-signal-subtitle {
+	font-size: 17px;
+	line-height: 1.65;
+	color: rgba(255, 255, 255, 0.62);
+	font-weight: 300;
+	max-width: 640px;
+	margin: 0;
+}
+
+.servantly-signal-upsell .servantly-signal-subtitle strong {
+	color: rgba(255, 255, 255, 0.95);
+	font-weight: 600;
+}
+
+.servantly-signal-upsell .servantly-signal-body {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	gap: 40px;
+	align-items: flex-start;
+	flex-wrap: wrap;
+}
+
+.servantly-signal-upsell .servantly-signal-col-left {
+	flex: 1.15;
+	min-width: 300px;
+}
+
+.servantly-signal-upsell .servantly-signal-col-right {
+	flex: 0.9;
+	min-width: 280px;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.servantly-signal-upsell .servantly-signal-story {
+	background: var(--servantly-sg-panel);
+	border: 1px solid var(--servantly-sg-border);
+	border-radius: 14px;
+	padding: 32px 30px;
+	position: relative;
+	overflow: hidden;
+}
+
+.servantly-signal-upsell .servantly-signal-story::after {
+	content: "";
+	position: absolute;
+	bottom: -40px;
+	left: -40px;
+	width: 200px;
+	height: 200px;
+	background: radial-gradient(circle, rgba(79, 127, 255, 0.08) 0%, transparent 70%);
+	pointer-events: none;
+}
+
+.servantly-signal-upsell .servantly-signal-story-inner {
+	position: relative;
+	z-index: 1;
+}
+
+.servantly-signal-upsell .servantly-signal-story-eyebrow {
+	font-size: 10px;
+	font-weight: 800;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+	color: var(--servantly-sg-blue);
+	margin-bottom: 14px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.servantly-signal-upsell .servantly-signal-story-eyebrow::before {
+	content: "";
+	display: inline-block;
+	width: 20px;
+	height: 2px;
+	background: var(--servantly-sg-blue);
+}
+
+.servantly-signal-upsell .servantly-signal-story p {
+	font-size: 15px;
+	line-height: 1.8;
+	color: rgba(255, 255, 255, 0.68);
+	font-weight: 300;
+	margin: 0 0 16px;
+}
+
+.servantly-signal-upsell .servantly-signal-story p:last-child {
+	margin-bottom: 0;
+}
+
+.servantly-signal-upsell .servantly-signal-story p strong {
+	color: rgba(255, 255, 255, 0.92);
+	font-weight: 600;
+}
+
+.servantly-signal-upsell .servantly-signal-story .servantly-signal-stat {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 8px;
+	padding: 12px 16px;
+	background: rgba(79, 127, 255, 0.08);
+	border: 1px solid rgba(79, 127, 255, 0.22);
+	border-radius: 10px;
+	font-size: 14px;
+	line-height: 1.5;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.servantly-signal-upsell .servantly-signal-story .servantly-signal-stat strong {
+	color: #bfd4ff;
+	font-weight: 800;
+	font-family: "Barlow Condensed", sans-serif;
+	font-size: 18px;
+	letter-spacing: 0.02em;
+}
+
+.servantly-signal-upsell .servantly-signal-values {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.servantly-signal-upsell .servantly-signal-value-card {
+	background: var(--servantly-sg-panel);
+	border: 1px solid var(--servantly-sg-border);
+	border-radius: 12px;
+	padding: 20px 18px;
+	transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+
+.servantly-signal-upsell .servantly-signal-value-card:hover {
+	background: #111120;
+	border-color: rgba(79, 127, 255, 0.35);
+	transform: translateY(-2px);
+}
+
+.servantly-signal-upsell .servantly-signal-value-card--wide {
+	grid-column: 1 / -1;
+}
+
+.servantly-signal-upsell .servantly-signal-value-icon {
+	font-size: 22px;
+	margin-bottom: 8px;
+	display: block;
+	line-height: 1;
+}
+
+.servantly-signal-upsell .servantly-signal-value-name {
+	font-family: "Barlow Condensed", sans-serif;
+	font-size: 15px;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: #fff;
+	margin-bottom: 6px;
+	line-height: 1.15;
+}
+
+.servantly-signal-upsell .servantly-signal-value-desc {
+	font-size: 12.5px;
+	line-height: 1.55;
+	color: rgba(255, 255, 255, 0.48);
+	font-weight: 300;
+	margin: 0;
+}
+
+.servantly-signal-upsell .servantly-signal-quote {
+	margin: 0;
+	padding: 22px 24px;
+	background: rgba(255, 255, 255, 0.03);
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-left: 4px solid var(--servantly-sg-blue);
+	border-radius: 12px;
+	font-family: "DM Sans", sans-serif;
+	font-size: 15px;
+	line-height: 1.65;
+	font-style: italic;
+	font-weight: 400;
+	color: rgba(255, 255, 255, 0.78);
+}
+
+.servantly-signal-upsell .servantly-signal-quote cite {
+	display: block;
+	margin-top: 12px;
+	font-size: 11px;
+	font-style: normal;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: rgba(255, 255, 255, 0.35);
+}
+
+.servantly-signal-upsell .servantly-signal-cta-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+	align-items: stretch;
+	margin-top: 4px;
+}
+
+.servantly-signal-upsell .servantly-signal-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 0 28px;
+	border-radius: 10px;
+	font-family: "DM Sans", sans-serif;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	text-decoration: none;
+	transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s, box-shadow 0.2s;
+	cursor: pointer;
+	border: 1px solid transparent;
+	white-space: nowrap;
+}
+
+.servantly-signal-upsell .servantly-signal-btn:focus {
+	outline: 2px solid var(--servantly-sg-blue);
+	outline-offset: 2px;
+}
+
+.servantly-signal-upsell .servantly-signal-btn--primary {
+	background: linear-gradient(135deg, #2d5ce8 0%, var(--servantly-sg-blue) 50%, #7ba7ff 100%);
+	color: #fff;
+	box-shadow: 0 8px 28px rgba(79, 127, 255, 0.25);
+}
+
+.servantly-signal-upsell .servantly-signal-btn--primary:hover {
+	filter: brightness(1.06);
+	transform: translateY(-1px);
+	box-shadow: 0 12px 36px rgba(79, 127, 255, 0.35);
+}
+
+.servantly-signal-upsell .servantly-signal-btn--secondary {
+	background: rgba(255, 255, 255, 0.05);
+	border-color: rgba(255, 255, 255, 0.14);
+	color: rgba(255, 255, 255, 0.92);
+}
+
+.servantly-signal-upsell .servantly-signal-btn--secondary:hover {
+	background: rgba(79, 127, 255, 0.12);
+	border-color: rgba(79, 127, 255, 0.45);
+	color: #fff;
+}
+
+.servantly-signal-upsell .servantly-signal-foot {
+	font-size: 12px;
+	color: rgba(255, 255, 255, 0.28);
+	margin: 4px 0 0;
+	letter-spacing: 0.04em;
+}
+
+@media (max-width: 900px) {
+	.servantly-signal-upsell .servantly-signal-inner {
+		padding: 44px 28px 0;
+	}
+
+	.servantly-signal-upsell .servantly-signal-body {
+		flex-direction: column;
+		gap: 28px;
+	}
+
+	.servantly-signal-upsell .servantly-signal-col-left,
+	.servantly-signal-upsell .servantly-signal-col-right {
+		min-width: 0;
+	}
+
+	.servantly-signal-upsell .servantly-signal-values {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (max-width: 560px) {
+	.servantly-signal-upsell {
+		margin-left: 0;
+		margin-right: 0;
+	}
+
+	.servantly-signal-upsell .servantly-signal-inner {
+		padding: 36px 18px 0;
+	}
+
+	.servantly-signal-upsell .servantly-signal-title {
+		font-size: 36px;
+	}
+
+	.servantly-signal-upsell .servantly-signal-cta-row {
+		flex-direction: column;
+	}
+
+	.servantly-signal-upsell .servantly-signal-btn {
+		width: 100%;
+	}
+}
