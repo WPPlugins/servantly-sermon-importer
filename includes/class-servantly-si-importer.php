@@ -540,7 +540,19 @@ class SERVANTLY_SI_Importer {
 		}
 
 		$timestamp = strtotime( $published_at );
+		if ( ! $timestamp ) {
+			return '';
+		}
 
-		return $timestamp ? gmdate( 'Y-m-d H:i:s', $timestamp ) : '';
+		// If the YouTube publish date is in the future, use now instead.
+		// A future post_date with post_status='publish' causes WordPress to
+		// silently schedule the post as 'future', which then publishes via
+		// WP-Cron hours later in an HTTP context — triggering cache rebuilds
+		// with http:// URLs on reverse-proxy hosts (mixed-content breakage).
+		if ( $timestamp > time() ) {
+			$timestamp = time();
+		}
+
+		return gmdate( 'Y-m-d H:i:s', $timestamp );
 	}
 }

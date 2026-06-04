@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.9
+Stable tag: 2.1.10
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -315,6 +315,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 25. Watch Online page — live sermon in progress with the YouTube live chat panel open
 
 == Changelog ==
+
+= 2.1.10 =
+* Fix: YouTube live stream archives with a future publishedAt timestamp no longer create scheduled (future) WordPress posts. The post date is now capped to the current time at import, so sermons publish immediately instead of being held and published hours later via WP-Cron — which was causing SG Optimizer and other caching plugins to rebuild pages in an HTTP context and produce mixed-content warnings site-wide.
+* Fix: Added early X-Forwarded-Proto detection in the plugin bootstrap so is_ssl() returns correctly on reverse-proxy hosts (SiteGround, WP Engine, Cloudflare) during WP-Cron and other background requests.
 
 = 2.1.9 =
 * New: Added screenshots 23–25 showing live stream states for the homepage hero and Watch Online page.
