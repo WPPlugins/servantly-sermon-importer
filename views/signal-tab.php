@@ -28,13 +28,13 @@ function servantly_si_render_signal_tab(): void {
 				<h2 class="servantly-signal-title">
 					<?php
 					echo wp_kses(
-						__( 'Your Congregation Leaves Sunday. <em>Your Sermons Shouldn\'t.</em>', 'servantly-sermon-importer' ),
+						__( 'Reach Your Congregation <em>the Moment You Publish</em>', 'servantly-sermon-importer' ),
 						array( 'em' => array() )
 					);
 					?>
 				</h2>
 				<p class="servantly-signal-subtitle">
-					<?php esc_html_e( 'When this plugin publishes a new sermon, Signal automatically pushes it to every subscriber — iPhone, Android, every browser. Free, no SaaS, no Firebase. Your subscribers stay on your server.', 'servantly-sermon-importer' ); ?>
+					<?php esc_html_e( 'Every time this plugin publishes a new sermon, Signal sends a push notification to every subscriber automatically — iPhone, Android, every browser. No SaaS fees. No Firebase. Your subscriber list lives on your own server.', 'servantly-sermon-importer' ); ?>
 				</p>
 			</header>
 
@@ -44,10 +44,10 @@ function servantly_si_render_signal_tab(): void {
 						<div class="servantly-signal-story-inner">
 							<div class="servantly-signal-story-eyebrow"><?php esc_html_e( 'Why we built it', 'servantly-sermon-importer' ); ?></div>
 							<p>
-								<?php esc_html_e( 'We were paying OneSignal $228 a year to send push notifications from a single WordPress site. One day we actually looked at how it worked — and it bothered us. Every subscriber we\'d earned was stored on their servers. If they raised prices, we\'d either pay up or lose the entire list.', 'servantly-sermon-importer' ); ?>
+								<?php esc_html_e( 'We were paying OneSignal $228 a year to send push notifications from a single WordPress site. One day we actually looked at how it worked — and it bothered us. Every subscriber we\'d earned was stored on their servers. If they raised prices, we\'d either pay up or lose the entire list. That\'s not a partnership — that\'s a hostage situation.', 'servantly-sermon-importer' ); ?>
 							</p>
 							<p>
-								<?php esc_html_e( 'We looked at the "self-hosted" alternatives, but they all ran on Firebase behind the scenes. Most of them charged extra just to support iPhones. So we built our own — and within a week of switching, delivery rate went up and the bill went away.', 'servantly-sermon-importer' ); ?>
+								<?php esc_html_e( 'The "self-hosted" alternatives all ran on Firebase behind the scenes, and most charged extra just to support iPhones. So we built our own. Within a week, delivery rate went up and the bill disappeared.', 'servantly-sermon-importer' ); ?>
 							</p>
 							<p class="servantly-signal-stat">
 								<strong>$228</strong>
@@ -63,18 +63,18 @@ function servantly_si_render_signal_tab(): void {
 					<div class="servantly-signal-values">
 						<div class="servantly-signal-value-card">
 							<span class="servantly-signal-value-icon" aria-hidden="true">📣</span>
-							<div class="servantly-signal-value-name"><?php esc_html_e( 'Auto-notify on sermon publish', 'servantly-sermon-importer' ); ?></div>
-							<p class="servantly-signal-value-desc"><?php esc_html_e( 'Every sermon this plugin creates triggers a push to every subscriber automatically. Free.', 'servantly-sermon-importer' ); ?></p>
+							<div class="servantly-signal-value-name"><?php esc_html_e( 'Fires automatically on publish', 'servantly-sermon-importer' ); ?></div>
+							<p class="servantly-signal-value-desc"><?php esc_html_e( 'Every sermon this plugin creates triggers a push notification to all subscribers. No extra steps. Free.', 'servantly-sermon-importer' ); ?></p>
 						</div>
 						<div class="servantly-signal-value-card">
 							<span class="servantly-signal-value-icon" aria-hidden="true">📱</span>
-							<div class="servantly-signal-value-name"><?php esc_html_e( 'iOS, Android, every browser', 'servantly-sermon-importer' ); ?></div>
-							<p class="servantly-signal-value-desc"><?php esc_html_e( 'Chrome, Safari, Firefox, Edge — including iPhone. No app store required.', 'servantly-sermon-importer' ); ?></p>
+							<div class="servantly-signal-value-name"><?php esc_html_e( 'iPhone, Android, every browser', 'servantly-sermon-importer' ); ?></div>
+							<p class="servantly-signal-value-desc"><?php esc_html_e( 'Chrome, Safari, Firefox, Edge — including iOS Safari. No app store, no app to install.', 'servantly-sermon-importer' ); ?></p>
 						</div>
 						<div class="servantly-signal-value-card servantly-signal-value-card--wide">
 							<span class="servantly-signal-value-icon" aria-hidden="true">🔒</span>
-							<div class="servantly-signal-value-name"><?php esc_html_e( 'Your subscribers, your server', 'servantly-sermon-importer' ); ?></div>
-							<p class="servantly-signal-value-desc"><?php esc_html_e( 'No Firebase, no relay, no SaaS. Every subscriber token lives in your WordPress database — not on someone else\'s servers.', 'servantly-sermon-importer' ); ?></p>
+							<div class="servantly-signal-value-name"><?php esc_html_e( 'Your subscribers stay on your server', 'servantly-sermon-importer' ); ?></div>
+							<p class="servantly-signal-value-desc"><?php esc_html_e( 'No Firebase, no relay, no middleman. Every subscriber token is stored in your own WordPress database — not on someone else\'s platform.', 'servantly-sermon-importer' ); ?></p>
 						</div>
 					</div>
 
