@@ -529,10 +529,13 @@ class SERVANTLY_SI_Importer {
 	}
 
 	/**
-	 * Convert a YouTube ISO 8601 date string to MySQL datetime format.
+	 * Convert a YouTube ISO 8601 date string to a site-local MySQL datetime.
+	 *
+	 * WordPress expects post_date in the site timezone. UTC values (gmdate) are
+	 * interpreted as local clock time and can schedule posts hours in the future.
 	 *
 	 * @param string $published_at Date string from YouTube (e.g. "2024-01-15T18:00:00Z").
-	 * @return string MySQL-formatted datetime or empty string.
+	 * @return string Site-local MySQL datetime or empty string.
 	 */
 	private function format_date( string $published_at ): string {
 		if ( '' === $published_at ) {
@@ -550,9 +553,9 @@ class SERVANTLY_SI_Importer {
 		// WP-Cron hours later in an HTTP context — triggering cache rebuilds
 		// with http:// URLs on reverse-proxy hosts (mixed-content breakage).
 		if ( $timestamp > time() ) {
-			$timestamp = time();
+			return current_time( 'mysql' );
 		}
 
-		return gmdate( 'Y-m-d H:i:s', $timestamp );
+		return wp_date( 'Y-m-d H:i:s', $timestamp );
 	}
 }

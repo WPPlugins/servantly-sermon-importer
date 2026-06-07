@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.10
+Stable tag: 2.1.11
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -315,6 +315,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 25. Watch Online page — live sermon in progress with the YouTube live chat panel open
 
 == Changelog ==
+
+= 2.1.11 =
+* Fix: Import post dates are now formatted in the site timezone instead of UTC. Version 2.1.10 capped future YouTube publish times to “now” but still wrote UTC clock values into post_date, which WordPress treats as local time — scheduling sermons hours later (e.g. an 11 AM import appearing as 6 PM). Capped dates use current_time(); past YouTube dates use wp_date().
 
 = 2.1.10 =
 * Fix: YouTube live stream archives with a future publishedAt timestamp no longer create scheduled (future) WordPress posts. The post date is now capped to the current time at import, so sermons publish immediately instead of being held and published hours later via WP-Cron — which was causing SG Optimizer and other caching plugins to rebuild pages in an HTTP context and produce mixed-content warnings site-wide.

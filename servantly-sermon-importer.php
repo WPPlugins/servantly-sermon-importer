@@ -7,7 +7,7 @@
  * Plugin Name:       Servantly Sermon Archive with YouTube Import and Live Detection
  * Plugin URI:        https://servantly.org
  * Description:       Pulls videos from the YouTube channel you connect (any church or ministry) and imports them as standard WordPress posts in the Sermons category, with custom taxonomies compatible with Search & Filter.
- * Version:           2.1.10
+ * Version:           2.1.11
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            WhoKnew.io
@@ -35,7 +35,7 @@ if ( ! is_ssl() && 'https' === $_forwarded_proto ) {
 }
 unset( $_forwarded_proto );
 
-define( 'SERVANTLY_SI_VERSION', '2.1.10' );
+define( 'SERVANTLY_SI_VERSION', '2.1.11' );
 define( 'SERVANTLY_SI_FILE', __FILE__ );
 define( 'SERVANTLY_SI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SERVANTLY_SI_URL', plugin_dir_url( __FILE__ ) );
