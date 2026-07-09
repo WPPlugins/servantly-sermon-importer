@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2.1.11
+Stable tag: 2.1.12
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -315,6 +315,10 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 25. Watch Online page — live sermon in progress with the YouTube live chat panel open
 
 == Changelog ==
+
+= 2.1.12 =
+* Fix: Scheduled auto-import could race when two overlapping WP-Cron requests ran at once, creating duplicate WordPress posts (and duplicate publish push notifications) for the newest YouTube video. The hourly lock is now claimed atomically via add_option(), and each video is claimed before insert. New sermons are created as draft, tagged with sermon_video_id, then published so concurrent imports cannot both publish the same YouTube ID. Stuck drafts from an interrupted import are finished on the next run.
+* Fix: Plugin Check compliance -- prefixed the reverse-proxy HTTPS bootstrap variable and documented third-party cache purge hooks so WordPress.org Plugin Check no longer flags them.
 
 = 2.1.11 =
 * Fix: Import post dates are now formatted in the site timezone instead of UTC. Version 2.1.10 capped future YouTube publish times to “now” but still wrote UTC clock values into post_date, which WordPress treats as local time — scheduling sermons hours later (e.g. an 11 AM import appearing as 6 PM). Capped dates use current_time(); past YouTube dates use wp_date().

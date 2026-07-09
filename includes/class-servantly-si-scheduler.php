@@ -4,7 +4,7 @@
  *
  * The cron hook fires every hour. When it fires, the scheduler checks
  * whether the current day-of-week and hour match the admin-configured
- * schedule. If they match (and a lock transient isn't set), it runs
+ * schedule. If they match (and an atomic lock can be acquired), it runs
  * the full import and stores a summary for display in the Schedule tab.
  *
  * @package Servantly_Sermon_Importer
@@ -22,7 +22,12 @@ class SERVANTLY_SI_Scheduler {
 	/** WP-Cron hook name. */
 	const HOOK = 'servantly_si_auto_import_check';
 
-	/** Transient key used to prevent double-firing within the same hour. */
+	/**
+	 * Option key for the auto-import lock (stores Unix expiry).
+	 *
+	 * Uses add_option() for an atomic claim -- get_transient/set_transient
+	 * can race when two wp-cron requests overlap.
+	 */
 	const LOCK_KEY = 'servantly_si_auto_import_lock';
 
 	/** Option key that stores the last run summary. */
@@ -113,11 +118,10 @@ class SERVANTLY_SI_Scheduler {
 			return;
 		}
 
-		// Lock for ~55 min so a second page load in the same hour doesn't re-fire.
-		if ( get_transient( self::LOCK_KEY ) ) {
+		// Atomic lock for ~55 min so overlapping wp-cron hits cannot both import.
+		if ( ! self::acquire_lock( 55 * MINUTE_IN_SECONDS ) ) {
 			return;
 		}
-		set_transient( self::LOCK_KEY, 1, 55 * MINUTE_IN_SECONDS );
 
 		// Run the import and store the result.
 		$importer = new SERVANTLY_SI_Importer( $this->youtube, $this->parser );
@@ -139,6 +143,36 @@ class SERVANTLY_SI_Scheduler {
 		}
 
 		update_option( self::LAST_RUN_KEY, $summary );
+	}
+
+	/**
+	 * Atomically claim the auto-import lock.
+	 *
+	 * add_option() returns false if the option already exists, so only one
+	 * concurrent request can win. Stale locks (past expiry) are cleared and
+	 * reclaimed so a crashed run cannot block forever.
+	 *
+	 * @param int $ttl Lock lifetime in seconds.
+	 * @return bool True if this request owns the lock.
+	 */
+	private static function acquire_lock( int $ttl ): bool {
+		$now    = time();
+		$expiry = $now + max( 1, $ttl );
+
+		// Fast path: create the lock option if it does not exist.
+		if ( add_option( self::LOCK_KEY, $expiry, '', 'no' ) ) {
+			return true;
+		}
+
+		$existing = get_option( self::LOCK_KEY );
+		if ( is_numeric( $existing ) && (int) $existing > $now ) {
+			return false;
+		}
+
+		// Stale or invalid lock -- delete and try once more.
+		delete_option( self::LOCK_KEY );
+
+		return (bool) add_option( self::LOCK_KEY, $expiry, '', 'no' );
 	}
 
 	/**

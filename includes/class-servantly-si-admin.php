@@ -1788,15 +1788,18 @@ class SERVANTLY_SI_Admin {
 		}
 
 		// LiteSpeed Cache (action-based purge API).
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
 		do_action( 'litespeed_purge_post', $post_id );
 
 		// Cache Enabler.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
 		do_action( 'cache_enabler_clear_post_cache', $post_id );
 
 		$url = get_permalink( $post_id );
 
-		// Breeze (Cloudways) — purge the individual post URL only.
+		// Breeze (Cloudways) -- purge the individual post URL only.
 		if ( $url && class_exists( 'Breeze_Admin' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
 			do_action( 'breeze_clear_url_cache', $url );
 		}
 
@@ -1844,13 +1847,16 @@ class SERVANTLY_SI_Admin {
 		}
 
 		// LiteSpeed Cache.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
 		do_action( 'litespeed_purge_all' );
 
 		// Cache Enabler.
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
 		do_action( 'cache_enabler_clear_site_cache' );
 
 		// Breeze (Cloudways).
 		if ( class_exists( 'Breeze_Admin' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook.
 			do_action( 'breeze_clear_all_cache' );
 		}
 

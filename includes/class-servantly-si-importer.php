@@ -229,11 +229,129 @@ class SERVANTLY_SI_Importer {
 	/**
 	 * Import or refresh a single video as a sermon post.
 	 *
+	 * New posts are inserted as draft, tagged with sermon_video_id, then
+	 * published so concurrent imports cannot both create a published post
+	 * for the same YouTube ID (which would double-fire push notifications).
+	 *
 	 * @param array<string, string> $video Video payload from API.
 	 * @return int|string|WP_Error Post ID, 'skipped', or error.
 	 */
 	private function import_video( array $video ) {
+		$video_id = isset( $video['video_id'] ) ? (string) $video['video_id'] : '';
+		if ( '' === $video_id ) {
+			return new WP_Error(
+				'servantly_si_missing_video_id',
+				__( 'Video is missing a YouTube ID.', 'servantly-sermon-importer' )
+			);
+		}
+
 		// Skip if a post with this video ID already exists.
+		$existing = $this->find_post_by_video_id( $video_id );
+
+		if ( $existing > 0 ) {
+			$parsed = $this->parse_video_title( $video['title'], $video_id );
+
+			if ( ! get_post_meta( $existing, '_sermon_locked', true ) ) {
+				// Unlocked: refresh title, excerpt, taxonomy terms, and meta.
+				wp_update_post(
+					array(
+						'ID'           => $existing,
+						'post_title'   => $parsed['sermon_title'],
+						'post_excerpt' => $this->build_sermon_excerpt( $parsed, $video ),
+					)
+				);
+				$this->update_terms_and_meta( $existing, $video, $parsed );
+
+				// Finish a draft left behind if a previous import crashed after insert.
+				$status = get_post_status( $existing );
+				if ( in_array( $status, array( 'draft', 'pending', 'auto-draft' ), true ) ) {
+					$published = wp_update_post(
+						array(
+							'ID'          => $existing,
+							'post_status' => 'publish',
+							'post_date'   => $this->format_date( $video['published'] ),
+						),
+						true
+					);
+					if ( ! is_wp_error( $published ) ) {
+						return $existing;
+					}
+				}
+			}
+			return 'skipped';
+		}
+
+		// Claim this YouTube ID so a concurrent import cannot also insert it.
+		if ( ! $this->claim_video_import( $video_id ) ) {
+			return 'skipped';
+		}
+
+		try {
+			// Re-check after claiming -- the other worker may have finished.
+			$existing = $this->find_post_by_video_id( $video_id );
+			if ( $existing > 0 ) {
+				return 'skipped';
+			}
+
+			$parsed    = $this->parse_video_title( $video['title'], $video_id );
+			$post_date = $this->format_date( $video['published'] );
+			$content   = $this->build_post_content( $video );
+
+			// Draft first so push hooks do not fire before sermon_video_id exists.
+			$post_id = wp_insert_post(
+				array(
+					'post_type'      => 'post',
+					'post_title'     => $parsed['sermon_title'],
+					'post_content'   => $content,
+					'post_excerpt'   => $this->build_sermon_excerpt( $parsed, $video ),
+					'post_status'    => 'draft',
+					'post_date'      => $post_date,
+					'post_author'    => get_current_user_id(),
+					'comment_status' => 'closed',
+					'ping_status'    => 'closed',
+				),
+				true
+			);
+
+			if ( is_wp_error( $post_id ) ) {
+				return $post_id;
+			}
+
+			// Assign to the "Sermons" category -- create it if it doesn't exist yet.
+			$sermons_cat_id = $this->get_or_create_sermons_category();
+			if ( $sermons_cat_id > 0 ) {
+				wp_set_post_categories( $post_id, array( $sermons_cat_id ) );
+			}
+
+			// Write sermon_video_id (and other meta) before publishing.
+			$this->update_terms_and_meta( $post_id, $video, $parsed );
+
+			$published = wp_update_post(
+				array(
+					'ID'          => $post_id,
+					'post_status' => 'publish',
+					'post_date'   => $post_date,
+				),
+				true
+			);
+
+			if ( is_wp_error( $published ) ) {
+				return $published;
+			}
+
+			return $post_id;
+		} finally {
+			$this->release_video_import_claim( $video_id );
+		}
+	}
+
+	/**
+	 * Find an existing sermon post by YouTube video ID.
+	 *
+	 * @param string $video_id YouTube video ID.
+	 * @return int Post ID or 0.
+	 */
+	private function find_post_by_video_id( string $video_id ): int {
 		$existing = get_posts(
 			array(
 				'post_type'      => 'post',
@@ -241,62 +359,59 @@ class SERVANTLY_SI_Importer {
 				'post_status'    => 'any',
 				// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Intentional; field should be indexed on high-volume installs.
 				'meta_key'       => 'sermon_video_id',
-				'meta_value'     => $video['video_id'],
+				'meta_value'     => $video_id,
 				// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				'fields'         => 'ids',
 			)
 		);
 
-		if ( ! empty( $existing ) ) {
-			$existing_id = (int) $existing[0];
-			$parsed      = $this->parse_video_title( $video['title'], $video['video_id'] );
+		return ! empty( $existing ) ? (int) $existing[0] : 0;
+	}
 
-			if ( ! get_post_meta( $existing_id, '_sermon_locked', true ) ) {
-				// Unlocked: refresh title, excerpt, taxonomy terms, and meta.
-				wp_update_post(
-					array(
-						'ID'           => $existing_id,
-						'post_title'   => $parsed['sermon_title'],
-						'post_excerpt' => $this->build_sermon_excerpt( $parsed, $video ),
-					)
-				);
-				$this->update_terms_and_meta( $existing_id, $video, $parsed );
-			}
-			return 'skipped';
+	/**
+	 * Atomically claim a YouTube video ID for import.
+	 *
+	 * @param string $video_id YouTube video ID.
+	 * @return bool True if this request owns the claim.
+	 */
+	private function claim_video_import( string $video_id ): bool {
+		$key    = $this->video_import_claim_key( $video_id );
+		$now    = time();
+		$expiry = $now + ( 10 * MINUTE_IN_SECONDS );
+
+		if ( add_option( $key, $expiry, '', 'no' ) ) {
+			return true;
 		}
 
-		$parsed    = $this->parse_video_title( $video['title'], $video['video_id'] );
-		$post_date = $this->format_date( $video['published'] );
-		$content   = $this->build_post_content( $video );
-
-		$post_id = wp_insert_post(
-			array(
-				'post_type'      => 'post',
-				'post_title'     => $parsed['sermon_title'],
-				'post_content'   => $content,
-				'post_excerpt'   => $this->build_sermon_excerpt( $parsed, $video ),
-				'post_status'    => 'publish',
-				'post_date'      => $post_date,
-				'post_author'    => get_current_user_id(),
-				'comment_status' => 'closed',
-				'ping_status'    => 'closed',
-			),
-			true
-		);
-
-		if ( is_wp_error( $post_id ) ) {
-			return $post_id;
+		$existing = get_option( $key );
+		if ( is_numeric( $existing ) && (int) $existing > $now ) {
+			return false;
 		}
 
-		// Assign to the "Sermons" category — create it if it doesn't exist yet.
-		$sermons_cat_id = $this->get_or_create_sermons_category();
-		if ( $sermons_cat_id > 0 ) {
-			wp_set_post_categories( $post_id, array( $sermons_cat_id ) );
-		}
+		delete_option( $key );
 
-		$this->update_terms_and_meta( $post_id, $video, $parsed );
+		return (bool) add_option( $key, $expiry, '', 'no' );
+	}
 
-		return $post_id;
+	/**
+	 * Release a per-video import claim.
+	 *
+	 * @param string $video_id YouTube video ID.
+	 */
+	private function release_video_import_claim( string $video_id ): void {
+		delete_option( $this->video_import_claim_key( $video_id ) );
+	}
+
+	/**
+	 * Option key for a per-video import claim.
+	 *
+	 * Hashed so YouTube IDs stay case-sensitive and option names stay safe.
+	 *
+	 * @param string $video_id YouTube video ID.
+	 * @return string
+	 */
+	private function video_import_claim_key( string $video_id ): string {
+		return 'servantly_si_importing_' . md5( $video_id );
 	}
 
 	/**
