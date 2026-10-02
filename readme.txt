@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.13
+Stable tag: 2.1.14
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -316,6 +316,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.14 =
+* Feature: Settings option to hide vertical videos from sermon listings. Choose videos 3 minutes or shorter, or every vertical video. Landscape videos stay visible at any length. Existing sermons are classified in the background, so no new import is required.
+
 = 2.1.13 =
 * Compatibility: Tested and confirmed compatible with WordPress 7.1.
 
@@ -392,6 +395,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.1.14 =
+Optional setting to hide vertical videos from sermon listings. Landscape videos stay visible. No new import is required.
 
 = 2.1.13 =
 Compatibility release for WordPress 7.1. Safe to update when upgrading core.

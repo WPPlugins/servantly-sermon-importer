@@ -42,13 +42,15 @@ function servantly_si_render_page_sermons_template(): void {
 
 	// Fetch the latest sermon for the hero.
 	$hero_query = new WP_Query(
-		array(
-			'post_type'      => 'post',
-			'post_status'    => 'publish',
-			'posts_per_page' => 1,
-			'category_name'  => 'sermons',
-			'orderby'        => 'date',
-			'order'          => 'DESC',
+		servantly_si_merge_vertical_meta_query(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'category_name'  => 'sermons',
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
 		)
 	);
 
@@ -68,13 +70,15 @@ function servantly_si_render_page_sermons_template(): void {
 
 	// Fetch 8 most recent sermons for the recent strip.
 	$recent_query = new WP_Query(
-		array(
-			'post_type'      => 'post',
-			'post_status'    => 'publish',
-			'posts_per_page' => 8,
-			'category_name'  => 'sermons',
-			'orderby'        => 'date',
-			'order'          => 'DESC',
+		servantly_si_merge_vertical_meta_query(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'posts_per_page' => 8,
+				'category_name'  => 'sermons',
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
 		)
 	);
 	?>

@@ -7,7 +7,7 @@
  * Plugin Name:       Servantly Sermon Archive with YouTube Import and Live Detection
  * Plugin URI:        https://servantly.org
  * Description:       Pulls videos from the YouTube channel you connect (any church or ministry) and imports them as standard WordPress posts in the Sermons category, with custom taxonomies compatible with Search & Filter.
- * Version:           2.1.13
+ * Version:           2.1.14
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            WhoKnew.io
@@ -35,7 +35,7 @@ if ( ! is_ssl() && 'https' === $servantly_si_forwarded_proto ) {
 }
 unset( $servantly_si_forwarded_proto );
 
-define( 'SERVANTLY_SI_VERSION', '2.1.13' );
+define( 'SERVANTLY_SI_VERSION', '2.1.14' );
 define( 'SERVANTLY_SI_FILE', __FILE__ );
 define( 'SERVANTLY_SI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SERVANTLY_SI_URL', plugin_dir_url( __FILE__ ) );
@@ -169,6 +169,36 @@ function servantly_si_register_meta(): void {
 		);
 	}
 
+	register_post_meta(
+		'post',
+		'sermon_is_vertical',
+		array(
+			'type'              => 'string',
+			'single'            => true,
+			'show_in_rest'      => true,
+			'sanitize_callback' => static function ( $value ): string {
+				return '1' === (string) $value ? '1' : '0';
+			},
+			'auth_callback'     => static function (): bool {
+				return current_user_can( 'edit_posts' );
+			},
+		)
+	);
+
+	register_post_meta(
+		'post',
+		'sermon_duration_seconds',
+		array(
+			'type'              => 'integer',
+			'single'            => true,
+			'show_in_rest'      => true,
+			'sanitize_callback' => 'absint',
+			'auth_callback'     => static function (): bool {
+				return current_user_can( 'edit_posts' );
+			},
+		)
+	);
+
 	// HTML/text fields — sanitize but allow HTML tags.
 	foreach ( array( 'sermon_description', 'sermon_notes_html', 'sermon_transcript_html' ) as $html_key ) {
 		register_post_meta(
@@ -187,6 +217,176 @@ function servantly_si_register_meta(): void {
 	}
 }
 add_action( 'init', 'servantly_si_register_meta' );
+
+/**
+ * Meta query clause that drops vertical sermons when the setting is on.
+ *
+ * Unclassified posts (no sermon_is_vertical yet) stay visible. Horizontal
+ * videos stay visible at any length. Scope "short" also keeps vertical videos
+ * longer than YouTube's 3-minute Shorts cap.
+ *
+ * @return array<string, mixed> Empty when hiding is off.
+ */
+function servantly_si_vertical_meta_clause(): array {
+	$opts = get_option( 'servantly_si_options', array() );
+	if ( ! is_array( $opts ) || empty( $opts['hide_vertical_videos'] ) || '1' !== (string) $opts['hide_vertical_videos'] ) {
+		return array();
+	}
+
+	$scope = isset( $opts['hide_vertical_scope'] ) ? sanitize_key( (string) $opts['hide_vertical_scope'] ) : 'short';
+	if ( ! in_array( $scope, array( 'short', 'all' ), true ) ) {
+		$scope = 'short';
+	}
+
+	$not_vertical = array(
+		'relation' => 'OR',
+		array(
+			'key'     => 'sermon_is_vertical',
+			'compare' => 'NOT EXISTS',
+		),
+		array(
+			'key'     => 'sermon_is_vertical',
+			'value'   => '1',
+			'compare' => '!=',
+		),
+	);
+
+	if ( 'all' === $scope ) {
+		return $not_vertical;
+	}
+
+	return array(
+		'relation' => 'OR',
+		$not_vertical,
+		array(
+			'relation' => 'AND',
+			array(
+				'key'     => 'sermon_is_vertical',
+				'value'   => '1',
+				'compare' => '=',
+			),
+			array(
+				'key'     => 'sermon_duration_seconds',
+				'value'   => SERVANTLY_SI_YouTube_API::VERTICAL_SHORT_MAX_SECONDS,
+				'type'    => 'NUMERIC',
+				'compare' => '>',
+			),
+		),
+		array(
+			'relation' => 'AND',
+			array(
+				'key'     => 'sermon_is_vertical',
+				'value'   => '1',
+				'compare' => '=',
+			),
+			array(
+				'key'     => 'sermon_duration_seconds',
+				'compare' => 'NOT EXISTS',
+			),
+		),
+	);
+}
+
+/**
+ * Append the vertical-video exclusion to a sermon WP_Query argument list.
+ *
+ * @param array<string, mixed> $args Query arguments.
+ * @return array<string, mixed>
+ */
+function servantly_si_merge_vertical_meta_query( array $args ): array {
+	$clause = servantly_si_vertical_meta_clause();
+	if ( array() === $clause ) {
+		return $args;
+	}
+
+	// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+	if ( empty( $args['meta_query'] ) || ! is_array( $args['meta_query'] ) ) {
+		$args['meta_query'] = array( $clause );
+		return $args;
+	}
+
+	$args['meta_query'][] = $clause;
+	if ( ! isset( $args['meta_query']['relation'] ) ) {
+		$args['meta_query']['relation'] = 'AND';
+	}
+	// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+
+	return $args;
+}
+
+/**
+ * Queue a background pass that stores shape and length on existing sermons.
+ */
+function servantly_si_schedule_vertical_classify(): void {
+	if ( wp_next_scheduled( 'servantly_si_classify_vertical_batch' ) ) {
+		return;
+	}
+	wp_schedule_single_event( time() + 1, 'servantly_si_classify_vertical_batch' );
+}
+
+/**
+ * Classify one or more batches of sermons that do not yet have a vertical flag.
+ *
+ * Stops after about 20 seconds and reschedules when sermons remain, so a large
+ * library does not run inside a single request.
+ */
+function servantly_si_run_vertical_classify_batch(): void {
+	$opts = get_option( 'servantly_si_options', array() );
+	if ( ! is_array( $opts ) || empty( $opts['hide_vertical_videos'] ) || '1' !== (string) $opts['hide_vertical_videos'] ) {
+		return;
+	}
+	if ( empty( $opts['api_key'] ) || empty( $opts['channel_id'] ) ) {
+		return;
+	}
+
+	$lock_key = 'servantly_si_vertical_classify_lock';
+	$expiry   = time() + ( 2 * MINUTE_IN_SECONDS );
+	if ( ! add_option( $lock_key, $expiry, '', 'no' ) ) {
+		$existing = get_option( $lock_key );
+		if ( is_numeric( $existing ) && (int) $existing > time() ) {
+			return;
+		}
+		delete_option( $lock_key );
+		if ( ! add_option( $lock_key, $expiry, '', 'no' ) ) {
+			return;
+		}
+	}
+
+	$updated_any = false;
+	$remaining   = 0;
+	$failed      = false;
+
+	try {
+		$importer = new SERVANTLY_SI_Importer(
+			new SERVANTLY_SI_YouTube_API( (string) $opts['api_key'], (string) $opts['channel_id'] ),
+			new SERVANTLY_SI_Title_Parser()
+		);
+		$started  = time();
+
+		do {
+			$batch = $importer->classify_next_batch();
+			if ( $batch['updated'] > 0 ) {
+				$updated_any = true;
+			}
+			$remaining = (int) $batch['remaining'];
+			$failed    = ! empty( $batch['failed'] );
+			if ( $failed || $remaining < 1 ) {
+				break;
+			}
+		} while ( ( time() - $started ) < 20 );
+
+		if ( $updated_any ) {
+			$importer->purge_listing_caches();
+		}
+	} finally {
+		delete_option( $lock_key );
+	}
+
+	if ( $failed || $remaining > 0 ) {
+		wp_schedule_single_event( time() + ( $failed ? 5 * MINUTE_IN_SECONDS : 30 ), 'servantly_si_classify_vertical_batch' );
+	}
+}
+add_action( 'servantly_si_classify_vertical_batch', 'servantly_si_run_vertical_classify_batch' );
 
 /**
  * Boot the admin class on admin requests only.
@@ -265,8 +465,14 @@ add_action(
 	}
 );
 
-// Clear cron event on plugin deactivation.
+// Clear cron events on plugin deactivation.
 register_deactivation_hook( SERVANTLY_SI_FILE, array( 'SERVANTLY_SI_Scheduler', 'unschedule' ) );
+register_deactivation_hook(
+	SERVANTLY_SI_FILE,
+	static function (): void {
+		wp_unschedule_hook( 'servantly_si_classify_vertical_batch' );
+	}
+);
 
 // Optional comment / ping control (Settings → Comments policy).
 add_action( 'plugins_loaded', array( 'SERVANTLY_SI_Comments_Policy', 'init' ), 5 );

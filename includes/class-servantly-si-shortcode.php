@@ -285,18 +285,20 @@ class SERVANTLY_SI_Shortcode {
 	 */
 	private function get_latest_sermon(): ?WP_Post {
 		$query = new WP_Query(
-			array(
-				'post_type'      => 'post',
-				'post_status'    => 'publish',
-				'posts_per_page' => 1,
-				'category_name'  => 'sermons',
-				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					array(
-						'key'     => '_sermon_hidden',
-						'compare' => 'NOT EXISTS',
+			servantly_si_merge_vertical_meta_query(
+				array(
+					'post_type'      => 'post',
+					'post_status'    => 'publish',
+					'posts_per_page' => 1,
+					'category_name'  => 'sermons',
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+						array(
+							'key'     => '_sermon_hidden',
+							'compare' => 'NOT EXISTS',
+						),
 					),
-				),
-				'no_found_rows'  => true,
+					'no_found_rows'  => true,
+				)
 			)
 		);
 

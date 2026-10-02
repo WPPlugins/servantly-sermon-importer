@@ -211,6 +211,14 @@ class SERVANTLY_SI_Admin {
 		);
 
 		add_settings_field(
+			'hide_vertical_videos',
+			__( 'Vertical videos', 'servantly-sermon-importer' ),
+			array( $this, 'render_hide_vertical_videos_field' ),
+			self::OPTION_NAME,
+			'servantly_si_main'
+		);
+
+		add_settings_field(
 			'speaker_filter_priority',
 			__( 'Teaching library speaker order', 'servantly-sermon-importer' ),
 			array( $this, 'render_speaker_filter_priority_field' ),
@@ -396,6 +404,8 @@ class SERVANTLY_SI_Admin {
 			'live_check_service_length_minutes' => (int) ( $existing['live_check_service_length_minutes'] ?? 90 ),
 			'live_check_after_minutes'          => (int) ( $existing['live_check_after_minutes'] ?? 30 ),
 			'strip_pastor_prefix_on_import'     => $existing['strip_pastor_prefix_on_import'] ?? '0',
+			'hide_vertical_videos'              => $existing['hide_vertical_videos'] ?? '0',
+			'hide_vertical_scope'               => $existing['hide_vertical_scope'] ?? 'short',
 			'import_excerpt_source'             => $existing['import_excerpt_source'] ?? 'structured',
 			'speaker_priority_senior'           => $existing['speaker_priority_senior'] ?? '',
 			'speaker_priority_associates'       => isset( $existing['speaker_priority_associates'] ) && is_array( $existing['speaker_priority_associates'] )
@@ -477,6 +487,17 @@ class SERVANTLY_SI_Admin {
 
 		if ( isset( $input['strip_pastor_prefix_on_import'] ) ) {
 			$safe['strip_pastor_prefix_on_import'] = '1' === sanitize_text_field( $input['strip_pastor_prefix_on_import'] ) ? '1' : '0';
+		}
+
+		if ( isset( $input['hide_vertical_videos'] ) ) {
+			$safe['hide_vertical_videos'] = '1' === sanitize_text_field( (string) $input['hide_vertical_videos'] ) ? '1' : '0';
+		}
+
+		if ( isset( $input['hide_vertical_scope'] ) ) {
+			$scope = sanitize_key( (string) $input['hide_vertical_scope'] );
+			if ( in_array( $scope, array( 'short', 'all' ), true ) ) {
+				$safe['hide_vertical_scope'] = $scope;
+			}
 		}
 
 		if ( isset( $input['import_excerpt_source'] ) ) {
@@ -763,6 +784,8 @@ class SERVANTLY_SI_Admin {
 				'live_check_service_length_minutes' => 90,
 				'live_check_after_minutes'          => 30,
 				'strip_pastor_prefix_on_import'     => '0',
+				'hide_vertical_videos'              => '0',
+				'hide_vertical_scope'               => 'short',
 				'import_excerpt_source'             => 'structured',
 				'speaker_priority_senior'           => '',
 				'speaker_priority_associates'       => array(),
@@ -1921,6 +1944,8 @@ class SERVANTLY_SI_Admin {
 			'palette_custom',
 			'single_bg_color',
 			'hero_label',
+			'hide_vertical_videos',
+			'hide_vertical_scope',
 		);
 
 		$old = is_array( $old_value ) ? $old_value : array();
@@ -1929,8 +1954,13 @@ class SERVANTLY_SI_Admin {
 		foreach ( $front_end_keys as $key ) {
 			if ( ( $old[ $key ] ?? null ) !== ( $new[ $key ] ?? null ) ) {
 				$this->purge_all_caches();
-				return;
+				break;
 			}
+		}
+
+		$hide_now = isset( $new['hide_vertical_videos'] ) && '1' === (string) $new['hide_vertical_videos'];
+		if ( $hide_now && function_exists( 'servantly_si_schedule_vertical_classify' ) ) {
+			servantly_si_schedule_vertical_classify();
 		}
 	}
 
@@ -2268,6 +2298,46 @@ class SERVANTLY_SI_Admin {
 		<p class="description">
 			<?php esc_html_e( 'Controls what is stored as the post excerpt, which Yoast SEO and other plugins use as the meta description in Google search results and social sharing. You can always override individual sermons in Manage Sermons → Desc.', 'servantly-sermon-importer' ); ?>
 		</p>
+		<?php
+	}
+
+	/** Render the hide-vertical-videos checkbox and the scope radios it reveals. */
+	public function render_hide_vertical_videos_field(): void {
+		$opts    = $this->get_options();
+		$enabled = ! empty( $opts['hide_vertical_videos'] ) && '1' === (string) $opts['hide_vertical_videos'];
+		$scope   = isset( $opts['hide_vertical_scope'] ) ? (string) $opts['hide_vertical_scope'] : 'short';
+		if ( ! in_array( $scope, array( 'short', 'all' ), true ) ) {
+			$scope = 'short';
+		}
+		$name = self::OPTION_NAME;
+		?>
+		<input type="hidden" name="<?php echo esc_attr( $name ); ?>[hide_vertical_videos]" value="0" />
+		<fieldset>
+			<label>
+				<input
+					type="checkbox"
+					id="servantly_si_hide_vertical_videos"
+					name="<?php echo esc_attr( $name ); ?>[hide_vertical_videos]"
+					value="1"
+					<?php checked( $enabled ); ?>
+				/>
+				<?php esc_html_e( 'Hide vertical videos', 'servantly-sermon-importer' ); ?>
+			</label>
+
+			<div id="servantly_si_hide_vertical_scope_wrap" style="margin-top:10px;<?php echo $enabled ? '' : 'display:none;'; ?>">
+				<label style="display:block;margin-bottom:6px;">
+					<input type="radio" name="<?php echo esc_attr( $name ); ?>[hide_vertical_scope]" value="short" <?php checked( $scope, 'short' ); ?> />
+					<?php esc_html_e( '3 minutes or shorter', 'servantly-sermon-importer' ); ?>
+				</label>
+				<label style="display:block;">
+					<input type="radio" name="<?php echo esc_attr( $name ); ?>[hide_vertical_scope]" value="all" <?php checked( $scope, 'all' ); ?> />
+					<?php esc_html_e( 'Every vertical video', 'servantly-sermon-importer' ); ?>
+				</label>
+				<p class="description" style="margin-top:8px;">
+					<?php esc_html_e( 'A landscape video stays visible at any length, including a two-minute announcement. “3 minutes or shorter” hides phone-style Shorts and keeps a longer vertical sermon. “Every vertical video” hides those too. Existing sermons are checked in the background after you save. You do not need to run a new import.', 'servantly-sermon-importer' ); ?>
+				</p>
+			</div>
+		</fieldset>
 		<?php
 	}
 

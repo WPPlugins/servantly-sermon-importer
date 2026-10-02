@@ -36,6 +36,15 @@
 		} );
 	}
 
+	/* ── Vertical video scope visibility toggle ───────────────────────── */
+	var vcb   = document.getElementById( 'servantly_si_hide_vertical_videos' );
+	var vwrap = document.getElementById( 'servantly_si_hide_vertical_scope_wrap' );
+	if ( vcb && vwrap ) {
+		vcb.addEventListener( 'change', function () {
+			vwrap.style.display = vcb.checked ? '' : 'none';
+		} );
+	}
+
 	/* ── Palette preset ↔ custom colors toggle ────────────────────────── */
 	var palSel  = document.getElementById( 'servantly-si-frontend-palette' );
 	var palWrap = document.getElementById( 'servantly-si-palette-custom-wrap' );

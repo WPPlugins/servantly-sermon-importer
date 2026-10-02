@@ -24,6 +24,12 @@ class SERVANTLY_SI_YouTube_API {
 
 	private const CHANNELS_API       = 'https://www.googleapis.com/youtube/v3/channels';
 	private const PLAYLIST_ITEMS_API = 'https://www.googleapis.com/youtube/v3/playlistItems';
+	private const VIDEOS_API         = 'https://www.googleapis.com/youtube/v3/videos';
+
+	/**
+	 * YouTube treats a square or vertical upload as a Short when it is this long or shorter.
+	 */
+	public const VERTICAL_SHORT_MAX_SECONDS = 180;
 
 	/** Transient name prefix; value is hashed channel id. */
 	private const UPLOADS_PLAYLIST_CACHE_PREFIX = 'servantly_si_upl_';
@@ -399,6 +405,191 @@ class SERVANTLY_SI_YouTube_API {
 	 */
 	private function log_failure( string $context, string $code, string $message, int $http, string $body ): void {
 		SERVANTLY_SI_API_Error_Log::add( $context, $code, $message, $http, $body );
+	}
+
+	/**
+	 * Convert a YouTube ISO 8601 duration (for example PT1H2M3S) to seconds.
+	 *
+	 * @param string $duration Raw contentDetails.duration value.
+	 * @return int Seconds, or -1 when the value cannot be parsed.
+	 */
+	public static function parse_iso8601_duration( string $duration ): int {
+		$duration = strtoupper( trim( $duration ) );
+		if ( ! preg_match( '/^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/', $duration, $matches ) ) {
+			return -1;
+		}
+
+		$days    = isset( $matches[1] ) && '' !== $matches[1] ? (int) $matches[1] : 0;
+		$hours   = isset( $matches[2] ) && '' !== $matches[2] ? (int) $matches[2] : 0;
+		$minutes = isset( $matches[3] ) && '' !== $matches[3] ? (int) $matches[3] : 0;
+		$seconds = isset( $matches[4] ) && '' !== $matches[4] ? (int) $matches[4] : 0;
+
+		if ( 0 === $days && 0 === $hours && 0 === $minutes && 0 === $seconds && ! preg_match( '/\d/', $duration ) ) {
+			return -1;
+		}
+
+		return ( $days * DAY_IN_SECONDS ) + ( $hours * HOUR_IN_SECONDS ) + ( $minutes * MINUTE_IN_SECONDS ) + $seconds;
+	}
+
+	/**
+	 * Look up duration and portrait-or-square shape for a set of video IDs.
+	 *
+	 * Each videos.list call costs 1 quota unit and accepts 50 IDs. Player embed
+	 * width and height (requested via maxWidth and maxHeight) are the public
+	 * aspect-ratio signal. Width and height on fileDetails are owner-only and are
+	 * not available with this plugin's API key.
+	 *
+	 * @param array<int, string> $video_ids YouTube video IDs.
+	 * @return array<string, array{is_vertical: string, duration_seconds: int}>|WP_Error
+	 *         Map of video ID to shape. duration_seconds is -1 when YouTube omitted a parseable length.
+	 *         IDs missing from a successful response are marked not vertical.
+	 */
+	public function classify_video_ids( array $video_ids ) {
+		$this->api_key = trim( $this->api_key );
+		if ( '' === $this->api_key ) {
+			$msg = __( 'YouTube API key and channel ID must be set before importing.', 'servantly-sermon-importer' );
+			$this->log_failure( 'videos.list', 'servantly_si_youtube_config', $msg, 0, '' );
+			return new WP_Error( 'servantly_si_youtube_config', $msg );
+		}
+
+		$ids = array();
+		foreach ( $video_ids as $video_id ) {
+			$video_id = sanitize_text_field( (string) $video_id );
+			if ( '' !== $video_id ) {
+				$ids[ $video_id ] = $video_id;
+			}
+		}
+		$ids = array_values( $ids );
+		if ( array() === $ids ) {
+			return array();
+		}
+
+		$classified = array();
+		$error      = null;
+		foreach ( array_chunk( $ids, 50 ) as $chunk ) {
+			$batch = $this->classify_video_batch( $chunk );
+			if ( is_wp_error( $batch ) ) {
+				$error = $batch;
+				break;
+			}
+			$classified = array_merge( $classified, $batch );
+		}
+
+		if ( array() === $classified && $error instanceof WP_Error ) {
+			return $error;
+		}
+
+		return $classified;
+	}
+
+	/**
+	 * Classify one videos.list page (at most 50 IDs).
+	 *
+	 * @param array<int, string> $video_ids Video IDs, already sanitized.
+	 * @return array<string, array{is_vertical: string, duration_seconds: int}>|WP_Error
+	 */
+	private function classify_video_batch( array $video_ids ) {
+		$url      = add_query_arg(
+			array(
+				'part'      => 'contentDetails,player',
+				'id'        => implode( ',', $video_ids ),
+				'maxWidth'  => 480,
+				'maxHeight' => 480,
+				'key'       => $this->api_key,
+			),
+			self::VIDEOS_API
+		);
+		$response = wp_remote_get(
+			esc_url_raw( $url ),
+			array(
+				'timeout' => 15,
+				'headers' => array( 'Accept' => 'application/json' ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			$this->log_failure( 'videos.list', 'http', $response->get_error_message(), 0, '' );
+			return $response;
+		}
+
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		$body   = wp_remote_retrieve_body( $response );
+		if ( 200 !== $status ) {
+			$msg = self::format_api_http_error(
+				sprintf(
+					/* translators: %d: HTTP status code */
+					__( 'YouTube Videos API returned HTTP %d.', 'servantly-sermon-importer' ),
+					$status
+				),
+				$body
+			);
+			$this->log_failure( 'videos.list', 'servantly_si_videos_api_error', $msg, $status, $body );
+			return new WP_Error( 'servantly_si_videos_api_error', $msg );
+		}
+
+		$data = json_decode( $body, true );
+		if ( ! is_array( $data ) || ! isset( $data['items'] ) || ! is_array( $data['items'] ) ) {
+			$msg = __( 'YouTube API returned an unexpected response.', 'servantly-sermon-importer' );
+			$this->log_failure( 'videos.list', 'servantly_si_youtube_invalid_response', $msg, $status, $body );
+			return new WP_Error( 'servantly_si_youtube_invalid_response', $msg );
+		}
+
+		$found = array();
+		foreach ( $data['items'] as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$video_id = isset( $item['id'] ) ? sanitize_text_field( (string) $item['id'] ) : '';
+			if ( '' === $video_id ) {
+				continue;
+			}
+			$found[ $video_id ] = self::shape_from_video_item( $item );
+		}
+
+		$out = array();
+		foreach ( $video_ids as $video_id ) {
+			$out[ $video_id ] = $found[ $video_id ] ?? array(
+				'is_vertical'      => '0',
+				'duration_seconds' => -1,
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Read portrait-or-square and duration from one videos.list item.
+	 *
+	 * Square or taller counts as vertical. Missing embed size is stored as not
+	 * vertical so a later pass does not retry the same ID forever.
+	 *
+	 * @param array<string, mixed> $item videos.list item.
+	 * @return array{is_vertical: string, duration_seconds: int}
+	 */
+	private static function shape_from_video_item( array $item ): array {
+		$player = isset( $item['player'] ) && is_array( $item['player'] ) ? $item['player'] : array();
+		$width  = isset( $player['embedWidth'] ) ? (int) $player['embedWidth'] : 0;
+		$height = isset( $player['embedHeight'] ) ? (int) $player['embedHeight'] : 0;
+
+		if ( ( $width < 1 || $height < 1 ) && ! empty( $player['embedHtml'] ) && is_string( $player['embedHtml'] ) ) {
+			$html = $player['embedHtml'];
+			if ( preg_match( '/\bwidth=["\'](\d+)/', $html, $width_match ) && preg_match( '/\bheight=["\'](\d+)/', $html, $height_match ) ) {
+				$width  = (int) $width_match[1];
+				$height = (int) $height_match[1];
+			}
+		}
+
+		$is_vertical = ( $width > 0 && $height > 0 && $height >= $width ) ? '1' : '0';
+
+		$raw_duration = '';
+		if ( isset( $item['contentDetails']['duration'] ) ) {
+			$raw_duration = (string) $item['contentDetails']['duration'];
+		}
+
+		return array(
+			'is_vertical'      => $is_vertical,
+			'duration_seconds' => self::parse_iso8601_duration( $raw_duration ),
+		);
 	}
 }
 

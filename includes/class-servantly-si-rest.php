@@ -216,7 +216,7 @@ class SERVANTLY_SI_REST {
 			$query_args['tax_query'] = $tax_query; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
 		}
 
-		$query = new WP_Query( $query_args );
+		$query = new WP_Query( servantly_si_merge_vertical_meta_query( $query_args ) );
 
 		$sermons = array();
 		foreach ( $query->posts as $post ) {

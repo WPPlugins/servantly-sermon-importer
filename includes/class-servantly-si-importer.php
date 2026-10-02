@@ -63,6 +63,8 @@ class SERVANTLY_SI_Importer {
 			return $videos;
 		}
 
+		$videos = $this->attach_video_shapes( $videos );
+
 		$created = 0;
 		$skipped = 0;
 		$errors  = array();
@@ -104,7 +106,158 @@ class SERVANTLY_SI_Importer {
 		 */
 		do_action( 'servantly_si_after_import', $result );
 
+		$opts = get_option( 'servantly_si_options', array() );
+		$hide = is_array( $opts ) && ! empty( $opts['hide_vertical_videos'] ) && '1' === (string) $opts['hide_vertical_videos'];
+		if ( $hide && function_exists( 'servantly_si_schedule_vertical_classify' ) ) {
+			servantly_si_schedule_vertical_classify();
+		}
+
 		return $result;
+	}
+
+	/**
+	 * Add is_vertical and duration_seconds onto playlist rows from videos.list.
+	 *
+	 * A failed lookup leaves the rows unchanged so the import still creates posts.
+	 * The background classifier fills those in later when hiding is turned on.
+	 *
+	 * @param array<int, array<string, string>> $videos Playlist rows.
+	 * @return array<int, array<string, string>>
+	 */
+	private function attach_video_shapes( array $videos ): array {
+		$ids = array();
+		foreach ( $videos as $video ) {
+			if ( ! empty( $video['video_id'] ) ) {
+				$ids[] = (string) $video['video_id'];
+			}
+		}
+		if ( array() === $ids ) {
+			return $videos;
+		}
+
+		$shapes = $this->youtube->classify_video_ids( $ids );
+		if ( is_wp_error( $shapes ) ) {
+			return $videos;
+		}
+
+		foreach ( $videos as $index => $video ) {
+			$id = isset( $video['video_id'] ) ? (string) $video['video_id'] : '';
+			if ( '' === $id || ! isset( $shapes[ $id ] ) ) {
+				continue;
+			}
+			$videos[ $index ]['is_vertical'] = $shapes[ $id ]['is_vertical'];
+			if ( $shapes[ $id ]['duration_seconds'] >= 0 ) {
+				$videos[ $index ]['duration_seconds'] = (string) $shapes[ $id ]['duration_seconds'];
+			}
+		}
+
+		return $videos;
+	}
+
+	/**
+	 * Store shape and length on the next sermons that do not have it yet.
+	 *
+	 * Locked sermons are included. Import skips their titles, but orientation
+	 * is not an editorial field and is required for the hide-vertical filter.
+	 *
+	 * @return array{updated: int, remaining: int, failed: bool}
+	 */
+	public function classify_next_batch(): array {
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'post',
+				'post_status'            => 'any',
+				'posts_per_page'         => 50,
+				'fields'                 => 'ids',
+				'category_name'          => 'sermons',
+				'no_found_rows'          => false,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+				// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query'             => array(
+					'relation' => 'AND',
+					array(
+						'key'     => 'sermon_video_id',
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => 'sermon_is_vertical',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+				// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+			)
+		);
+
+		$post_ids = array_map( 'intval', $query->posts );
+		$found    = (int) $query->found_posts;
+		if ( array() === $post_ids ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => 0,
+				'failed'    => false,
+			);
+		}
+
+		update_meta_cache( 'post', $post_ids );
+
+		$by_video = array();
+		foreach ( $post_ids as $post_id ) {
+			$video_id = sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_video_id', true ) );
+			if ( '' === $video_id ) {
+				update_post_meta( $post_id, 'sermon_is_vertical', '0' );
+				continue;
+			}
+			$by_video[ $video_id ][] = $post_id;
+		}
+
+		if ( array() === $by_video ) {
+			return array(
+				'updated'   => count( $post_ids ),
+				'remaining' => max( 0, $found - count( $post_ids ) ),
+				'failed'    => false,
+			);
+		}
+
+		$shapes = $this->youtube->classify_video_ids( array_keys( $by_video ) );
+		if ( is_wp_error( $shapes ) ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => $found,
+				'failed'    => true,
+			);
+		}
+
+		$updated = 0;
+		foreach ( $post_ids as $post_id ) {
+			$video_id = sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_video_id', true ) );
+			if ( '' === $video_id ) {
+				++$updated;
+				continue;
+			}
+			$row = $shapes[ $video_id ] ?? array(
+				'is_vertical'      => '0',
+				'duration_seconds' => -1,
+			);
+			update_post_meta( $post_id, 'sermon_is_vertical', '1' === $row['is_vertical'] ? '1' : '0' );
+			if ( isset( $row['duration_seconds'] ) && (int) $row['duration_seconds'] >= 0 ) {
+				update_post_meta( $post_id, 'sermon_duration_seconds', (string) (int) $row['duration_seconds'] );
+			}
+			++$updated;
+		}
+
+		return array(
+			'updated'   => $updated,
+			'remaining' => max( 0, $found - $updated ),
+			'failed'    => false,
+		);
+	}
+
+	/**
+	 * Purge page caches after sermon listings change.
+	 */
+	public function purge_listing_caches(): void {
+		$this->purge_page_caches();
 	}
 
 	/**
@@ -433,6 +586,13 @@ class SERVANTLY_SI_Importer {
 			'sermon_scripture'   => $parsed['scripture'],
 			'sermon_description' => $video['description'],
 		);
+
+		if ( isset( $video['is_vertical'] ) && in_array( (string) $video['is_vertical'], array( '0', '1' ), true ) ) {
+			$meta_map['sermon_is_vertical'] = (string) $video['is_vertical'];
+		}
+		if ( isset( $video['duration_seconds'] ) && is_numeric( $video['duration_seconds'] ) && (int) $video['duration_seconds'] >= 0 ) {
+			$meta_map['sermon_duration_seconds'] = (string) (int) $video['duration_seconds'];
+		}
 
 		foreach ( $meta_map as $key => $value ) {
 			if ( '' !== $value ) {
