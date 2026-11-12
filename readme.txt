@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.14
+Stable tag: 2.1.15
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -316,6 +316,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.1.15 =
+* Feature: New option under "Hide vertical videos" to also skip WhoKnew Signal push notifications for hidden vertical videos, so they go to YouTube only. Landscape sermons still notify subscribers as usual.
+
 = 2.1.14 =
 * Feature: Settings option to hide vertical videos from sermon listings. Choose videos 3 minutes or shorter, or every vertical video. Landscape videos stay visible at any length. Existing sermons are classified in the background, so no new import is required.
 
@@ -395,6 +398,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.1.15 =
+Optional setting to stop push notifications for hidden vertical videos. Off by default.
 
 = 2.1.14 =
 Optional setting to hide vertical videos from sermon listings. Landscape videos stay visible. No new import is required.

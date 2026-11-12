@@ -418,6 +418,7 @@ class SERVANTLY_SI_Importer {
 				// Finish a draft left behind if a previous import crashed after insert.
 				$status = get_post_status( $existing );
 				if ( in_array( $status, array( 'draft', 'pending', 'auto-draft' ), true ) ) {
+					$this->maybe_disable_push( $existing, $video );
 					$published = wp_update_post(
 						array(
 							'ID'          => $existing,
@@ -478,6 +479,7 @@ class SERVANTLY_SI_Importer {
 
 			// Write sermon_video_id (and other meta) before publishing.
 			$this->update_terms_and_meta( $post_id, $video, $parsed );
+			$this->maybe_disable_push( $post_id, $video );
 
 			$published = wp_update_post(
 				array(
@@ -495,6 +497,29 @@ class SERVANTLY_SI_Importer {
 			return $post_id;
 		} finally {
 			$this->release_video_import_claim( $video_id );
+		}
+	}
+
+	/**
+	 * Flag a hidden vertical sermon so WhoKnew Signal skips its publish push.
+	 *
+	 * Must run while the post is still a draft. Signal reads _wkspn_disable_push
+	 * when the post transitions to publish.
+	 *
+	 * @param int                   $post_id Draft post ID.
+	 * @param array<string, string> $video   Video payload with optional is_vertical and duration_seconds.
+	 */
+	private function maybe_disable_push( int $post_id, array $video ): void {
+		$opts = get_option( 'servantly_si_options', array() );
+		if ( ! is_array( $opts ) || empty( $opts['hide_vertical_no_push'] ) || '1' !== (string) $opts['hide_vertical_no_push'] ) {
+			return;
+		}
+
+		$is_vertical = isset( $video['is_vertical'] ) ? (string) $video['is_vertical'] : '';
+		$duration    = isset( $video['duration_seconds'] ) && is_numeric( $video['duration_seconds'] ) ? (int) $video['duration_seconds'] : -1;
+
+		if ( servantly_si_is_hidden_vertical( $is_vertical, $duration ) ) {
+			update_post_meta( $post_id, '_wkspn_disable_push', 1 );
 		}
 	}
 

@@ -406,6 +406,7 @@ class SERVANTLY_SI_Admin {
 			'strip_pastor_prefix_on_import'     => $existing['strip_pastor_prefix_on_import'] ?? '0',
 			'hide_vertical_videos'              => $existing['hide_vertical_videos'] ?? '0',
 			'hide_vertical_scope'               => $existing['hide_vertical_scope'] ?? 'short',
+			'hide_vertical_no_push'             => $existing['hide_vertical_no_push'] ?? '0',
 			'import_excerpt_source'             => $existing['import_excerpt_source'] ?? 'structured',
 			'speaker_priority_senior'           => $existing['speaker_priority_senior'] ?? '',
 			'speaker_priority_associates'       => isset( $existing['speaker_priority_associates'] ) && is_array( $existing['speaker_priority_associates'] )
@@ -498,6 +499,10 @@ class SERVANTLY_SI_Admin {
 			if ( in_array( $scope, array( 'short', 'all' ), true ) ) {
 				$safe['hide_vertical_scope'] = $scope;
 			}
+		}
+
+		if ( isset( $input['hide_vertical_no_push'] ) ) {
+			$safe['hide_vertical_no_push'] = '1' === sanitize_text_field( (string) $input['hide_vertical_no_push'] ) ? '1' : '0';
 		}
 
 		if ( isset( $input['import_excerpt_source'] ) ) {
@@ -786,6 +791,7 @@ class SERVANTLY_SI_Admin {
 				'strip_pastor_prefix_on_import'     => '0',
 				'hide_vertical_videos'              => '0',
 				'hide_vertical_scope'               => 'short',
+				'hide_vertical_no_push'             => '0',
 				'import_excerpt_source'             => 'structured',
 				'speaker_priority_senior'           => '',
 				'speaker_priority_associates'       => array(),
@@ -2309,9 +2315,11 @@ class SERVANTLY_SI_Admin {
 		if ( ! in_array( $scope, array( 'short', 'all' ), true ) ) {
 			$scope = 'short';
 		}
-		$name = self::OPTION_NAME;
+		$no_push = ! empty( $opts['hide_vertical_no_push'] ) && '1' === (string) $opts['hide_vertical_no_push'];
+		$name    = self::OPTION_NAME;
 		?>
 		<input type="hidden" name="<?php echo esc_attr( $name ); ?>[hide_vertical_videos]" value="0" />
+		<input type="hidden" name="<?php echo esc_attr( $name ); ?>[hide_vertical_no_push]" value="0" />
 		<fieldset>
 			<label>
 				<input
@@ -2335,6 +2343,20 @@ class SERVANTLY_SI_Admin {
 				</label>
 				<p class="description" style="margin-top:8px;">
 					<?php esc_html_e( 'A landscape video stays visible at any length, including a two-minute announcement. “3 minutes or shorter” hides phone-style Shorts and keeps a longer vertical sermon. “Every vertical video” hides those too. Existing sermons are checked in the background after you save. You do not need to run a new import.', 'servantly-sermon-importer' ); ?>
+				</p>
+
+				<label style="display:block;margin-top:12px;">
+					<input
+						type="checkbox"
+						id="servantly_si_hide_vertical_no_push"
+						name="<?php echo esc_attr( $name ); ?>[hide_vertical_no_push]"
+						value="1"
+						<?php checked( $no_push ); ?>
+					/>
+					<?php esc_html_e( 'Also skip subscriber notifications for hidden vertical videos', 'servantly-sermon-importer' ); ?>
+				</label>
+				<p class="description" style="margin-top:6px;">
+					<?php esc_html_e( 'When a hidden vertical video is imported, WhoKnew Signal does not send a push notification for it. The video stays on YouTube only. Landscape sermons still notify subscribers as usual.', 'servantly-sermon-importer' ); ?>
 				</p>
 			</div>
 		</fieldset>
