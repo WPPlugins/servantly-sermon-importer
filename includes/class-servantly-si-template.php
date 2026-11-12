@@ -33,6 +33,11 @@ class SERVANTLY_SI_Template {
 	public const SINGLE_LAYOUTS = array( 'classic', 'hero', 'minimal', 'sidebar', 'editorial', 'showcase' );
 
 	/**
+	 * Query argument that opens the printable view of a notes or transcript drawer.
+	 */
+	public const PRINT_QUERY_VAR = 'servantly_print';
+
+	/**
 	 * Reduce a font-family value to characters that are safe inside a CSS declaration.
 	 *
 	 * Keeps letters, digits, spaces, commas, quotes, hyphens, underscores and dots.
@@ -71,6 +76,7 @@ class SERVANTLY_SI_Template {
 	public function register(): void {
 		add_filter( 'theme_page_templates', array( $this, 'add_template' ) );
 		add_filter( 'template_include', array( $this, 'load_template' ) );
+		add_action( 'template_redirect', array( $this, 'maybe_render_print_view' ), 5 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'body_class', array( $this, 'add_sermon_body_class' ) );
 		// Priority 8 runs before do_blocks (priority 9), so we can strip raw
@@ -876,8 +882,9 @@ class SERVANTLY_SI_Template {
 	 */
 	private function build_resource_buttons( int $post_id ): string {
 		$opts          = get_option( 'servantly_si_options', array() );
-		$mp3_enabled   = '1' === get_post_meta( $post_id, 'sermon_mp3_enabled', true );
-		$mp3_url       = (string) get_post_meta( $post_id, 'sermon_mp3_url', true );
+		$opts          = is_array( $opts ) ? $opts : array();
+		$mp3_enabled   = self::mp3_button_enabled( $post_id );
+		$mp3_url       = $mp3_enabled ? self::get_sermon_audio_url( $post_id ) : '';
 		$notes_enabled = '1' === get_post_meta( $post_id, 'sermon_notes_enabled', true );
 		$notes_type    = ( (string) get_post_meta( $post_id, 'sermon_notes_type', true ) ) ? (string) get_post_meta( $post_id, 'sermon_notes_type', true ) : 'pdf';
 		$notes_pdf_url = (string) get_post_meta( $post_id, 'sermon_notes_pdf_url', true );
@@ -922,7 +929,7 @@ class SERVANTLY_SI_Template {
 					. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
 					. $notes_label
 					. '</button>';
-				$drawers  .= $this->build_drawer( $drawer_id, $notes_label, $notes_html );
+				$drawers  .= $this->build_drawer( $post_id, $drawer_id, $notes_label, $notes_html, $this->print_url( $post_id, 'notes', $opts ), self::print_lines_enabled( 'notes', $opts ) );
 			} elseif ( 'pdf' === $notes_type && '' !== $notes_pdf_url ) {
 				$buttons .= '<a'
 					. ' href="' . esc_url( $notes_pdf_url ) . '"'
@@ -951,7 +958,7 @@ class SERVANTLY_SI_Template {
 					. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h10"/></svg>'
 					. $trans_label
 					. '</button>';
-				$drawers  .= $this->build_drawer( $drawer_id, $trans_label, $trans_html );
+				$drawers  .= $this->build_drawer( $post_id, $drawer_id, $trans_label, $trans_html, $this->print_url( $post_id, 'transcript', $opts ), self::print_lines_enabled( 'transcript', $opts ) );
 			} elseif ( 'pdf' === $trans_type && '' !== $trans_pdf_url ) {
 				$buttons .= '<a'
 					. ' href="' . esc_url( $trans_pdf_url ) . '"'
@@ -1011,20 +1018,256 @@ class SERVANTLY_SI_Template {
 	}
 
 	/**
-	 * Build a single full-height drawer panel.
+	 * Whether the MP3 button is switched on for a sermon.
 	 *
-	 * @param string $id      HTML id attribute.
-	 * @param string $title   Drawer heading.
-	 * @param string $content Raw HTML/text content.
+	 * A stored '1' or '0' on the sermon overrides the site-wide "Show the MP3
+	 * button by default" setting; no stored value follows it.
+	 *
+	 * @since 2.3.0
+	 * @param int $post_id Sermon post ID.
+	 * @return bool
+	 */
+	public static function mp3_button_enabled( int $post_id ): bool {
+		$choice = (string) get_post_meta( $post_id, 'sermon_mp3_enabled', true );
+		if ( '1' === $choice || '0' === $choice ) {
+			return '1' === $choice;
+		}
+		$opts = get_option( 'servantly_si_options', array() );
+		return is_array( $opts ) && isset( $opts['resource_mp3_default'] ) && '1' === (string) $opts['resource_mp3_default'];
+	}
+
+	/**
+	 * Audio file for the sermon's MP3 button.
+	 *
+	 * The file chosen in Manage Sermons wins; otherwise the sermon's podcast audio is used.
+	 *
+	 * @since 2.3.0
+	 * @param int $post_id Sermon post ID.
+	 * @return string URL, or '' when none is found.
+	 */
+	public static function get_sermon_audio_url( int $post_id ): string {
+		$chosen = (string) get_post_meta( $post_id, 'sermon_mp3_url', true );
+		return '' !== $chosen ? $chosen : self::detect_podcast_audio_url( $post_id );
+	}
+
+	/**
+	 * Find podcast audio attached to a sermon by another plugin or the Media Library.
+	 *
+	 * Checks, in order: the `enclosure` meta used by WordPress core and PowerPress,
+	 * Seriously Simple Podcasting's `audio_file` meta, then the first audio
+	 * attachment. Filterable via `servantly_si_sermon_audio_url`.
+	 *
+	 * @since 2.3.0
+	 * @param int $post_id Sermon post ID.
+	 * @return string URL, or '' when none is found.
+	 */
+	public static function detect_podcast_audio_url( int $post_id ): string {
+		$url = '';
+
+		foreach ( (array) get_post_meta( $post_id, 'enclosure', false ) as $enclosure ) {
+			$lines = preg_split( '/\r\n|\r|\n/', trim( (string) $enclosure ) );
+			$first = trim( (string) ( $lines[0] ?? '' ) );
+			$type  = strtolower( trim( (string) ( $lines[2] ?? '' ) ) );
+			if ( self::is_audio_url( $first ) && ( '' === $type || 0 === strpos( $type, 'audio/' ) ) ) {
+				$url = $first;
+				break;
+			}
+		}
+
+		if ( '' === $url ) {
+			$ssp = trim( (string) get_post_meta( $post_id, 'audio_file', true ) );
+			if ( self::is_audio_url( $ssp ) ) {
+				$url = $ssp;
+			}
+		}
+
+		if ( '' === $url ) {
+			foreach ( get_attached_media( 'audio', $post_id ) as $attachment ) {
+				$attachment_url = (string) wp_get_attachment_url( $attachment->ID );
+				if ( '' !== $attachment_url ) {
+					$url = $attachment_url;
+					break;
+				}
+			}
+		}
+
+		/**
+		 * Filters the podcast audio URL detected for a sermon's MP3 button.
+		 *
+		 * Only used when no MP3 was chosen for the sermon in Manage Sermons.
+		 *
+		 * @since 2.3.0
+		 * @param string $url     Detected URL, or ''.
+		 * @param int    $post_id Sermon post ID.
+		 */
+		$url = (string) apply_filters( 'servantly_si_sermon_audio_url', $url, $post_id );
+
+		return self::is_audio_url( $url ) ? esc_url_raw( $url ) : '';
+	}
+
+	/**
+	 * Whether a string is an http(s) URL.
+	 *
+	 * @param string $url Candidate URL.
+	 * @return bool
+	 */
+	private static function is_audio_url( string $url ): bool {
+		return '' !== $url && 1 === preg_match( '#^https?://\S+$#i', $url );
+	}
+
+	/**
+	 * URL of the printable view for a drawer, or '' when its printer icon is off.
+	 *
+	 * @param int    $post_id Sermon post ID.
+	 * @param string $kind    'notes' or 'transcript'.
+	 * @param array  $opts    Plugin options.
 	 * @return string
 	 */
-	private function build_drawer( string $id, string $title, string $content ): string {
+	private function print_url( int $post_id, string $kind, array $opts ): string {
+		$key = 'notes' === $kind ? 'resource_notes_print' : 'resource_transcript_print';
+		if ( ! isset( $opts[ $key ] ) || '1' !== (string) $opts[ $key ] ) {
+			return '';
+		}
+		return add_query_arg( self::PRINT_QUERY_VAR, $kind, get_permalink( $post_id ) );
+	}
+
+	/**
+	 * Serve the printable notes/transcript page for `?servantly_print=notes|transcript`.
+	 *
+	 * Falls through to the normal sermon page when the printer icon is switched
+	 * off, the resource is not an enabled HTML drawer, or the post is password protected.
+	 *
+	 * @since 2.3.0
+	 */
+	public function maybe_render_print_view(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only public view of published content.
+		if ( ! isset( $_GET[ self::PRINT_QUERY_VAR ] ) || ! $this->is_single_sermon() ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only public view of published content.
+		$resource = sanitize_key( wp_unslash( $_GET[ self::PRINT_QUERY_VAR ] ) );
+		if ( 'notes' !== $resource && 'transcript' !== $resource ) {
+			return;
+		}
+
+		$post_id = (int) get_queried_object_id();
+		$opts    = get_option( 'servantly_si_options', array() );
+		$opts    = is_array( $opts ) ? $opts : array();
+		if ( ! $post_id || post_password_required( $post_id ) || '' === $this->print_url( $post_id, $resource, $opts ) ) {
+			return;
+		}
+
+		$prefix  = 'notes' === $resource ? 'sermon_notes' : 'sermon_transcript';
+		$content = (string) get_post_meta( $post_id, $prefix . '_html', true );
+		if ( '1' !== get_post_meta( $post_id, $prefix . '_enabled', true )
+			|| 'html' !== (string) get_post_meta( $post_id, $prefix . '_type', true )
+			|| '' === $content ) {
+			return;
+		}
+
+		$label_key = 'notes' === $resource ? 'resource_notes_label' : 'resource_transcript_label';
+		$label     = ! empty( $opts[ $label_key ] )
+			? (string) $opts[ $label_key ]
+			: ( 'notes' === $resource ? __( 'Sermon Notes', 'servantly-sermon-importer' ) : __( 'Sermon Transcript', 'servantly-sermon-importer' ) );
+
+		$heading = self::sermon_heading( $post_id );
+
+		wp_register_style( 'servantlySermons', SERVANTLY_SI_URL . 'assets/css/sermons.css', array(), SERVANTLY_SI_VERSION );
+		wp_add_inline_style( 'servantlySermons', SERVANTLY_SI_Palettes::build_root_css( SERVANTLY_SI_Palettes::get_resolved_tokens() ) );
+		wp_register_style( 'servantlySermonPrint', SERVANTLY_SI_URL . 'assets/css/sermon-print.css', array( 'servantlySermons' ), SERVANTLY_SI_VERSION );
+		wp_register_script( 'servantlySermonPrint', SERVANTLY_SI_URL . 'assets/js/sermon-print.js', array(), SERVANTLY_SI_VERSION, true );
+
+		status_header( 200 );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+
+		require_once SERVANTLY_SI_DIR . 'templates/print-resource.php';
+		servantly_si_render_print_resource(
+			array(
+				'lines'     => self::print_lines_enabled( $resource, $opts ),
+				'site'      => get_bloginfo( 'name' ),
+				'label'     => wp_strip_all_tags( $label ),
+				'title'     => $heading['title'],
+				'meta'      => $heading['meta'],
+				'permalink' => (string) get_permalink( $post_id ),
+				'content'   => $content,
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Sermon title and "speaker · date · scripture" line used in drawer and print headers.
+	 *
+	 * @param int $post_id Sermon post ID.
+	 * @return array{title: string, meta: string} Plain text.
+	 */
+	private static function sermon_heading( int $post_id ): array {
+		$speaker_terms = wp_get_post_terms( $post_id, 'servantly_si_sermon_speaker' );
+		$meta          = array_filter(
+			array(
+				! is_wp_error( $speaker_terms ) && ! empty( $speaker_terms ) ? $speaker_terms[0]->name : '',
+				get_the_date( 'F j, Y', $post_id ),
+				sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_scripture', true ) ),
+			)
+		);
+
+		return array(
+			'title' => wp_strip_all_tags( get_the_title( $post_id ) ),
+			'meta'  => implode( ' · ', $meta ),
+		);
+	}
+
+	/**
+	 * Build a single full-height drawer panel.
+	 *
+	 * The header shows the sermon title and details; the drawer's label (e.g.
+	 * "Study Guide") names the dialog for screen readers.
+	 *
+	 * @param int    $post_id   Sermon post ID.
+	 * @param string $id        HTML id attribute.
+	 * @param string $title     Drawer label.
+	 * @param string $content   Raw HTML/text content.
+	 * @param string $print_url   Printable view URL; adds a printer icon when set.
+	 * @param bool   $print_lines Add a ruled "My Notes" column when the drawer is printed.
+	 * @return string
+	 */
+	private function build_drawer( int $post_id, string $id, string $title, string $content, string $print_url = '', bool $print_lines = false ): string {
+		$heading     = self::sermon_heading( $post_id );
+		$print_label = '';
+		$print_extra = '';
+
 		// Allow basic formatting tags; plain text passes through safely.
 		$safe_content = wp_kses_post( $content );
 
+		$close_button = '<button type="button" class="servantly-res-drawer__close" aria-label="' . esc_attr__( 'Close panel', 'servantly-sermon-importer' ) . '">'
+			. '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+			. '</button>';
+
+		if ( '' !== $print_url ) {
+			$close_button = '<div class="servantly-res-drawer__actions">'
+				. '<a class="servantly-res-drawer__print" href="' . esc_url( $print_url ) . '"'
+				. ' aria-label="' . esc_attr__( 'Print or save as PDF', 'servantly-sermon-importer' ) . '"'
+				. ' title="' . esc_attr__( 'Print or save as PDF', 'servantly-sermon-importer' ) . '">'
+				. '<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+				. '</a>'
+				. $close_button
+				. '</div>';
+
+			// Shown only when the drawer itself is printed.
+			if ( $print_lines ) {
+				$print_label  = '<span class="servantly-res-drawer__lines-label" aria-hidden="true">' . esc_html__( 'My Notes', 'servantly-sermon-importer' ) . '</span>';
+				$print_extra .= '<div class="servantly-res-drawer__more-lines" aria-hidden="true"></div>';
+			}
+			$print_extra .= '<div class="servantly-res-drawer__print-footer" aria-hidden="true">'
+				. esc_html( implode( ' · ', array_filter( array( wp_strip_all_tags( $title ), get_bloginfo( 'name' ) ) ) ) )
+				. '<br />' . esc_html( (string) get_permalink( $post_id ) )
+				. '</div>';
+		}
+
 		return '<div'
 			. ' id="' . esc_attr( $id ) . '"'
-			. ' class="servantly-res-drawer"'
+			. ' class="servantly-res-drawer' . ( $print_lines && '' !== $print_url ? ' servantly-res-drawer--lines' : '' ) . '"'
 			. ' role="dialog"'
 			. ' aria-modal="true"'
 			. ' aria-label="' . esc_attr( wp_strip_all_tags( $title ) ) . '"'
@@ -1032,16 +1275,31 @@ class SERVANTLY_SI_Template {
 			. '>'
 			. '<div class="servantly-res-drawer__panel">'
 			. '<div class="servantly-res-drawer__header">'
-			. '<h2 class="servantly-res-drawer__title">' . esc_html( wp_strip_all_tags( $title ) ) . '</h2>'
-			. '<button type="button" class="servantly-res-drawer__close" aria-label="' . esc_attr__( 'Close panel', 'servantly-sermon-importer' ) . '">'
-			. '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
-			. '</button>'
+			. '<div class="servantly-res-drawer__heading">'
+			. '<h2 class="servantly-res-drawer__title">' . esc_html( $heading['title'] ) . '</h2>'
+			. ( '' !== $heading['meta'] ? '<p class="servantly-res-drawer__meta">' . esc_html( $heading['meta'] ) . '</p>' : '' )
+			. '</div>'
+			. $close_button
 			. '</div>'
 			. '<div class="servantly-res-drawer__body">'
 			. $safe_content
+			. $print_label
 			. '</div>'
+			. $print_extra
 			. '</div>'
 			. '</div>';
+	}
+
+	/**
+	 * Whether the "Add lined note-taking space when printed" option is on for a drawer.
+	 *
+	 * @param string $kind 'notes' or 'transcript'.
+	 * @param array  $opts Plugin options.
+	 * @return bool
+	 */
+	private static function print_lines_enabled( string $kind, array $opts ): bool {
+		$key = 'resource_' . $kind . '_print_lines';
+		return isset( $opts[ $key ] ) && '1' === (string) $opts[ $key ];
 	}
 
 	// -------------------------------------------------------------------------

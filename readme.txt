@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.3.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -94,7 +94,20 @@ Write the description on a single line, with no line breaks between tags. Line b
 
 The `ccla-*` equivalents (`ccla-sec`, `ccla-sec--refs`, `ccla-lead`, `ccla-takeaways`, `ccla-themes`, `ccla-theme-title`, `ccla-refs`, `ccla-ref`, …) are accepted as backward-compatible aliases.
 
+= Download Buttons: MP3, notes and transcript =
+
+Each sermon can show a **Download MP3** button and **Sermon Notes** and **Sermon Transcript** buttons. Turn them on per sermon under **Sermon Importer → Manage Sermons → Files**, and set their labels under **Settings → Download Buttons**.
+
+* **MP3 file:** the button uses the MP3 chosen in Manage Sermons. If none is chosen, it uses the sermon's podcast audio: the `enclosure` set by WordPress or PowerPress, Seriously Simple Podcasting's audio file, or the first audio file attached to the post.
+* **MP3 default:** the MP3 button is off until you turn it on for a sermon. Check **Show the MP3 button on every sermon by default** to turn it on everywhere; each sermon can still be switched on or off, or set back to the site default.
+* **Printing:** check **Show a printer icon in this drawer** under the notes or transcript label. When the notes or transcript use the "HTML / Plain text" content type, a printer icon appears in the drawer header. It opens the print dialog right on the sermon page with a clean layout of just the drawer, so visitors can print it or save it as a PDF without leaving the page. (Browsers without JavaScript get a standalone printable page instead, which is not indexed by search engines.)
+* **Note-taking lines:** check **Add lined note-taking space when printed** under the printer option. The printed notes or transcript then take the left side of the page, with a ruled "My Notes" column on the right for writing during the sermon.
+
 = Developer Hooks =
+
+Download buttons:
+
+* `apply_filters( 'servantly_si_sermon_audio_url', string $url, int $post_id )` — Audio URL found for a sermon's MP3 button when no file was chosen in Manage Sermons. Return `''` to show no button. Must be an `http` or `https` URL.
 
 Single sermon pages:
 
@@ -357,6 +370,24 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.3.3 =
+* Fix: Printed notes and transcripts no longer cut cards, rows or headings in half at a page break (most noticeable in Safari). Each block that won't fit moves to the next page whole, along with the heading above it.
+* Improvement: When "My Notes" lines are on, leftover space on the last printed page fills with full-width note lines, with the footer at the bottom.
+* Fix: The printed note lines no longer show as solid black blocks in some browsers.
+
+= 2.3.2 =
+* Improvement: The printer icon now prints the notes or transcript right from the drawer, with no new tab or page change. Only the drawer is printed, with the sermon title header, the optional "My Notes" lines and a small footer. Browsers without JavaScript still get the standalone printable page.
+
+= 2.3.1 =
+* Improvement: When the printable notes or transcript open in their own tab from the printer icon, the "Back to sermon" link becomes "Close" and closes that tab, so visitors return to the sermon they were reading instead of loading it a second time.
+
+= 2.3.0 =
+* Feature: Optional printer icon in the Sermon Notes and Transcript drawers. It opens a clean, printable copy in a new tab so visitors can print it or save it as a PDF. Turn it on under Settings → Download Buttons; it is off by default. A second option adds a ruled "My Notes" column beside the printed content for taking notes by hand.
+* Feature: The MP3 button now finds the sermon's podcast audio (WordPress or PowerPress `enclosure`, Seriously Simple Podcasting, or an attached audio file) when no MP3 was chosen. Manage Sermons → Files shows which file will be used, and a chosen file can be removed to go back to the podcast audio.
+* Feature: New **Show the MP3 button on every sermon by default** setting (off by default). Each sermon can still turn the button on or off, or follow the site default. Sermons that already had the button on keep it.
+* Feature: New `servantly_si_sermon_audio_url` filter.
+* Change: The Sermon Notes and Transcript drawers now open with the sermon's title, speaker, date and scripture instead of the button label. For notes made with the `ccla-guide` format, its own "Sermon Study Guide" and church-name intro lines are hidden in the drawer so the title isn't repeated. The saved notes HTML is not changed.
+
 = 2.2.0 =
 * Feature: Two new single sermon layouts on the Design tab. **Editorial** is a clean single column with the description before the tags. **Showcase** has an accent header band, the video overlapping it, an "At a Glance" card and a sidebar. Classic stays the default, so nothing changes until you pick a new layout.
 * Feature: Optional structured description markup (`servantly-desc__sec`, `servantly-desc__lead`, `servantly-desc__refs` and more, with `ccla-*` aliases) for enhanced styling in the new layouts. Showcase moves the scripture references section into the sidebar.
@@ -447,6 +478,18 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.3.3 =
+Cleaner printed notes: no more cards or headings cut across pages, and the last page fills with extra note lines.
+
+= 2.3.2 =
+Printing notes or transcripts now happens right from the drawer, with no new tab.
+
+= 2.3.1 =
+The printable notes tab now closes itself with a "Close" button instead of reloading the sermon inside it.
+
+= 2.3.0 =
+Printable Sermon Notes and Transcripts, and an MP3 button that can use your podcast plugin's audio. Both are optional and off by default.
 
 = 2.2.0 =
 Two new optional single sermon layouts (Editorial and Showcase) and a fix for large gaps in HTML sermon descriptions. Classic stays the default.

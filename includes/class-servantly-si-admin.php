@@ -429,6 +429,11 @@ class SERVANTLY_SI_Admin {
 			'resource_mp3_label'                => $existing['resource_mp3_label'] ?? '',
 			'resource_notes_label'              => $existing['resource_notes_label'] ?? '',
 			'resource_transcript_label'         => $existing['resource_transcript_label'] ?? '',
+			'resource_mp3_default'              => $existing['resource_mp3_default'] ?? '0',
+			'resource_notes_print'              => $existing['resource_notes_print'] ?? '0',
+			'resource_transcript_print'         => $existing['resource_transcript_print'] ?? '0',
+			'resource_notes_print_lines'        => $existing['resource_notes_print_lines'] ?? '0',
+			'resource_transcript_print_lines'   => $existing['resource_transcript_print_lines'] ?? '0',
 			'resource_btn_style'                => $existing['resource_btn_style'] ?? 'navy',
 			'resource_btn_custom_bg'            => $existing['resource_btn_custom_bg'] ?? '#1a2744',
 			'resource_btn_custom_text'          => $existing['resource_btn_custom_text'] ?? '#ffffff',
@@ -737,6 +742,12 @@ class SERVANTLY_SI_Admin {
 			}
 		}
 
+		foreach ( array( 'resource_mp3_default', 'resource_notes_print', 'resource_transcript_print', 'resource_notes_print_lines', 'resource_transcript_print_lines' ) as $toggle_key ) {
+			if ( isset( $input[ $toggle_key ] ) ) {
+				$safe[ $toggle_key ] = '1' === sanitize_text_field( (string) $input[ $toggle_key ] ) ? '1' : '0';
+			}
+		}
+
 		if ( isset( $input['resource_btn_style'] ) ) {
 			$style = sanitize_key( (string) $input['resource_btn_style'] );
 			if ( in_array( $style, array( 'navy', 'gold', 'secondary', 'custom' ), true ) ) {
@@ -815,6 +826,11 @@ class SERVANTLY_SI_Admin {
 				'resource_mp3_label'                => '',
 				'resource_notes_label'              => '',
 				'resource_transcript_label'         => '',
+				'resource_mp3_default'              => '0',
+				'resource_notes_print'              => '0',
+				'resource_transcript_print'         => '0',
+				'resource_notes_print_lines'        => '0',
+				'resource_transcript_print_lines'   => '0',
 				'resource_btn_style'                => 'navy',
 				'resource_btn_custom_bg'            => '#1a2744',
 				'resource_btn_custom_text'          => '#ffffff',
@@ -1282,8 +1298,17 @@ class SERVANTLY_SI_Admin {
 		}
 
 		// ── Download resource fields ─────────────────────────────────────────
+		// MP3: '1' or '0' overrides the site default; 'default' (or no stored value) follows it.
+		if ( array_key_exists( 'mp3_enabled', $_POST ) ) {
+			$mp3_choice = sanitize_key( wp_unslash( $_POST['mp3_enabled'] ) );
+			if ( '1' === $mp3_choice || '0' === $mp3_choice ) {
+				update_post_meta( $post_id, 'sermon_mp3_enabled', $mp3_choice );
+			} elseif ( 'default' === $mp3_choice ) {
+				delete_post_meta( $post_id, 'sermon_mp3_enabled' );
+			}
+		}
+
 		$resource_checkboxes = array(
-			'mp3_enabled'        => 'sermon_mp3_enabled',
 			'notes_enabled'      => 'sermon_notes_enabled',
 			'transcript_enabled' => 'sermon_transcript_enabled',
 		);
@@ -1951,6 +1976,11 @@ class SERVANTLY_SI_Admin {
 			'resource_mp3_label',
 			'resource_notes_label',
 			'resource_transcript_label',
+			'resource_mp3_default',
+			'resource_notes_print',
+			'resource_transcript_print',
+			'resource_notes_print_lines',
+			'resource_transcript_print_lines',
 			'load_more_label',
 			'all_sermons_label',
 			'sermon_details_label',
@@ -2616,7 +2646,7 @@ class SERVANTLY_SI_Admin {
 	public function render_resources_section_intro(): void {
 		?>
 		<p class="description" style="max-width:46rem;">
-			<?php esc_html_e( 'These labels appear on the download buttons shown on every single sermon page. Leave a label blank to use the built-in default. Enable individual buttons per sermon from the Manage Sermons tab.', 'servantly-sermon-importer' ); ?>
+			<?php esc_html_e( 'These labels appear on the download buttons shown on every single sermon page. Leave a label blank to use the built-in default. Enable individual buttons per sermon from the Manage Sermons tab; the MP3 button can also be switched on for every sermon below.', 'servantly-sermon-importer' ); ?>
 		</p>
 		<?php
 	}
@@ -2636,6 +2666,35 @@ class SERVANTLY_SI_Admin {
 		/>
 		<p class="description"><?php esc_html_e( 'Default: "Download Sermon MP3"', 'servantly-sermon-importer' ); ?></p>
 		<?php
+		$this->render_resource_toggle(
+			'resource_mp3_default',
+			__( 'Show the MP3 button on every sermon by default', 'servantly-sermon-importer' ),
+			__( 'Each sermon can still turn it on or off under Manage Sermons → Files. The button uses the MP3 chosen there, or the sermon\'s podcast audio (PowerPress, Seriously Simple Podcasting or an attached audio file) when none is chosen.', 'servantly-sermon-importer' )
+		);
+	}
+
+	/**
+	 * Render a yes/no checkbox under a Download Buttons label field.
+	 *
+	 * @param string $key         Option key.
+	 * @param string $label       Checkbox label.
+	 * @param string $description Help text shown below.
+	 * @param bool   $nested      Indent under the previous checkbox it depends on.
+	 */
+	private function render_resource_toggle( string $key, string $label, string $description, bool $nested = false ): void {
+		$opts    = $this->get_options();
+		$enabled = isset( $opts[ $key ] ) && '1' === (string) $opts[ $key ];
+		$name    = self::OPTION_NAME . '[' . $key . ']';
+		?>
+		<div style="<?php echo $nested ? 'margin-left:24px;' : ''; ?>">
+			<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="0" />
+			<label style="display:block;margin-top:10px;">
+				<input type="checkbox" id="<?php echo esc_attr( 'servantly_si_' . $key ); ?>" name="<?php echo esc_attr( $name ); ?>" value="1" <?php checked( $enabled ); ?> />
+				<?php echo esc_html( $label ); ?>
+			</label>
+			<p class="description"><?php echo esc_html( $description ); ?></p>
+		</div>
+		<?php
 	}
 
 	/** Notes button label field. */
@@ -2653,6 +2712,17 @@ class SERVANTLY_SI_Admin {
 		/>
 		<p class="description"><?php esc_html_e( 'Default: "Sermon Notes"', 'servantly-sermon-importer' ); ?></p>
 		<?php
+		$this->render_resource_toggle(
+			'resource_notes_print',
+			__( 'Show a printer icon in this drawer', 'servantly-sermon-importer' ),
+			__( 'Visitors can open a clean, printable copy and print it or save it as a PDF. Works when the notes use the "HTML / Plain text" content type.', 'servantly-sermon-importer' )
+		);
+		$this->render_resource_toggle(
+			'resource_notes_print_lines',
+			__( 'Add lined note-taking space when printed', 'servantly-sermon-importer' ),
+			__( 'The printed notes take the left side of the page and a ruled "My Notes" column fills the right side. Needs the printer icon above.', 'servantly-sermon-importer' ),
+			true
+		);
 	}
 
 	/** Transcript button label field. */
@@ -2670,6 +2740,17 @@ class SERVANTLY_SI_Admin {
 		/>
 		<p class="description"><?php esc_html_e( 'Default: "Sermon Transcript"', 'servantly-sermon-importer' ); ?></p>
 		<?php
+		$this->render_resource_toggle(
+			'resource_transcript_print',
+			__( 'Show a printer icon in this drawer', 'servantly-sermon-importer' ),
+			__( 'Visitors can open a clean, printable copy and print it or save it as a PDF. Works when the transcript uses the "HTML / Plain text" content type.', 'servantly-sermon-importer' )
+		);
+		$this->render_resource_toggle(
+			'resource_transcript_print_lines',
+			__( 'Add lined note-taking space when printed', 'servantly-sermon-importer' ),
+			__( 'The printed transcript takes the left side of the page and a ruled "My Notes" column fills the right side. Needs the printer icon above.', 'servantly-sermon-importer' ),
+			true
+		);
 	}
 
 	/** Load More button label field. */

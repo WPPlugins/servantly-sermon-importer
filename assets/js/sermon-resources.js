@@ -13,6 +13,128 @@
 	var MOBILE_BP  = 640;
 	var openDrawer = null;
 
+	// Print page plan, in CSS px (96 per inch). The page height is kept on the
+	// short side (US Letter / A4 minus browser margins, less ~10% because
+	// Safari sets text a little taller in print than on screen): every planned
+	// page then fits on a real page, so the forced breaks below line up.
+	var PX_PER_IN  = 96;
+	var PRINT_PAGE = 8.8 * PX_PER_IN;
+	var PRINT_RULE = 0.34 * PX_PER_IN;
+	var PRINT_MIN  = 1 * PX_PER_IN;
+	var KEEP_WHOLE = 'p, li, blockquote, figure, img, table, tr, h1, h2, h3, h4, div[style*="grid"], div[style*="flex"], div:not(:has(div, section, ul, ol, table))';
+	var HEADING    = 'h1, h2, h3, h4, h5, h6, .ccla-section-label';
+
+	/**
+	 * The heading directly before el (or before the wrapper el opens), if any.
+	 *
+	 * @param {Element} el   Block being moved to a new page.
+	 * @param {Element} body Drawer body; the search stops here.
+	 * @return {Element|null}
+	 */
+	function headingBefore( el, body ) {
+		while ( el && el !== body && ! el.previousElementSibling ) {
+			el = el.parentElement;
+		}
+		if ( ! el || el === body ) { return null; }
+		var prev = el.previousElementSibling;
+		return prev && prev.matches( HEADING ) ? prev : null;
+	}
+
+	/**
+	 * Blocks that should start a new page rather than be split, in document
+	 * order. Flex and grid boxes count as one block: browsers (Safari
+	 * especially) can't break cleanly inside them, so nothing within is listed.
+	 *
+	 * @param {Element}   root Element whose children are walked.
+	 * @param {Element[]} list Collected blocks.
+	 * @return {Element[]}
+	 */
+	function printBlocks( root, list ) {
+		Array.prototype.forEach.call( root.children, function ( el ) {
+			var display = window.getComputedStyle( el ).display;
+			if ( 'none' === display || /^inline(?!-?(flex|grid|block))/.test( display ) ) {
+				return;
+			}
+			if ( /flex|grid/.test( display ) ) {
+				list.push( el );
+				return;
+			}
+			if ( el.matches( KEEP_WHOLE ) ) {
+				list.push( el );
+			}
+			printBlocks( el, list );
+		} );
+		return list;
+	}
+
+	/**
+	 * Plan the printed pages of a drawer laid out with .is-printing.
+	 *
+	 * Browsers (Safari especially) slice cards and leave headings stranded at
+	 * the bottom of a page, so the blocks that would straddle a page edge get
+	 * an explicit page break, taking a heading right before them along. The
+	 * full-width "more notes" lines are then sized to fill the last page.
+	 *
+	 * @param {HTMLElement} drawer Drawer being printed.
+	 * @return {Element[]} Elements given an inline page break, for cleanup.
+	 */
+	function planPrintPages( drawer ) {
+		var body   = drawer.querySelector( '.servantly-res-drawer__body' );
+		var more   = drawer.querySelector( '.servantly-res-drawer__more-lines' );
+		var footer = drawer.querySelector( '.servantly-res-drawer__print-footer' );
+		var breaks = [];
+		var blocks;
+		if ( ! body ) { return breaks; }
+		if ( more ) { more.style.height = '0px'; }
+		try {
+			blocks = printBlocks( body, [] );
+		} catch ( err ) {
+			return breaks;
+		}
+
+		var origin  = drawer.getBoundingClientRect().top;
+		var pageEnd = PRINT_PAGE;
+		var shift   = 0;
+		var y       = function ( el, edge ) {
+			return el.getBoundingClientRect()[ edge ] - origin + shift;
+		};
+
+		// Every block that starts a planned page gets a forced break, so the
+		// real pages (which are at least as tall) never drift from the plan.
+		blocks.forEach( function ( el ) {
+			var r = el.getBoundingClientRect();
+			if ( ! r.height ) { return; }
+			var top    = y( el, 'top' );
+			var bottom = y( el, 'bottom' );
+			if ( bottom <= pageEnd ) { return; }
+			if ( r.height > PRINT_PAGE ) {
+				while ( bottom > pageEnd ) { pageEnd += PRINT_PAGE; }
+				return;
+			}
+			var target  = el;
+			var heading = headingBefore( el, body );
+			if ( heading && y( heading, 'top' ) > pageEnd - PRINT_PAGE + 1 ) {
+				target = heading;
+				top    = y( heading, 'top' );
+			}
+			target.style.breakBefore     = 'page';
+			target.style.pageBreakBefore = 'always';
+			breaks.push( target );
+			shift  += pageEnd - top + ( parseFloat( window.getComputedStyle( target ).marginTop ) || 0 );
+			pageEnd += PRINT_PAGE;
+		} );
+
+		if ( more ) {
+			var end  = y( more, 'top' );
+			var tail = footer ? footer.getBoundingClientRect().bottom - more.getBoundingClientRect().bottom : 0;
+			var room = pageEnd - end - tail;
+			if ( end < pageEnd && room >= PRINT_MIN ) {
+				more.style.height = ( Math.floor( room / PRINT_RULE ) * PRINT_RULE ) + 'px';
+			}
+		}
+		return breaks;
+	}
+
 	/**
 	 * Open the named drawer and lock body scroll.
 	 *
@@ -90,6 +212,33 @@
 				if ( e.target === drawer ) {
 					closePanel( drawer, true );
 				}
+			} );
+		} );
+
+		// Printer icon: print the open drawer in place. The print stylesheet in
+		// sermons.css shows only the drawer marked .is-printing. Without
+		// JavaScript the link opens the standalone print page instead.
+		document.querySelectorAll( '.servantly-res-drawer__print' ).forEach( function ( link ) {
+			link.addEventListener( 'click', function ( e ) {
+				var drawer = link.closest( '.servantly-res-drawer' );
+				if ( ! drawer || typeof window.print !== 'function' ) { return; }
+				e.preventDefault();
+
+				var breaks = [];
+				var done   = function () {
+					breaks.forEach( function ( el ) {
+						el.style.breakBefore     = '';
+						el.style.pageBreakBefore = '';
+					} );
+					document.body.classList.remove( 'servantly-printing' );
+					drawer.classList.remove( 'is-printing' );
+					window.removeEventListener( 'afterprint', done );
+				};
+				document.body.classList.add( 'servantly-printing' );
+				drawer.classList.add( 'is-printing' );
+				breaks = planPrintPages( drawer );
+				window.addEventListener( 'afterprint', done );
+				window.print();
 			} );
 		} );
 

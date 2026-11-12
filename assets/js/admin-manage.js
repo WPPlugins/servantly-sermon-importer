@@ -431,13 +431,54 @@
 				if ( ! wrap ) { return; }
 				var urlInput = wrap.querySelector( '.servantly-si-mp3-url' );
 				var nameSpan = wrap.querySelector( '.servantly-si-mp3-filename' );
+				var clearBtn = wrap.querySelector( '.servantly-si-mp3-clear' );
 				if ( urlInput ) { urlInput.value = url; }
 				if ( nameSpan ) { nameSpan.textContent = attachment.filename || url.split( '/' ).pop(); }
+				if ( clearBtn ) { clearBtn.style.display = ''; }
 				servantlyMarkDirty();
 			} );
 
 			servantlyAudioFrame.open();
 		} );
+	} );
+
+	/* ── MP3: remove the chosen file (falls back to podcast audio) ───────────── */
+	document.querySelectorAll( '.servantly-si-mp3-clear' ).forEach( function ( btn ) {
+		btn.addEventListener( 'click', function () {
+			var wrap     = btn.closest( '.servantly-si-res-fields--mp3' );
+			var urlInput = wrap ? wrap.querySelector( '.servantly-si-mp3-url' ) : null;
+			var nameSpan = wrap ? wrap.querySelector( '.servantly-si-mp3-filename' ) : null;
+			if ( urlInput ) { urlInput.value = ''; }
+			if ( nameSpan ) { nameSpan.textContent = nameSpan.dataset.fallback || ''; }
+			btn.style.display = 'none';
+			servantlyMarkDirty();
+		} );
+	} );
+
+	/* ── MP3: follow the site default, or set it for this sermon ─────────────── */
+	function servantlyMp3SetFollows( chk, follows ) {
+		var section = chk.closest( '.servantly-si-res-section' );
+		var text    = section ? section.querySelector( '.servantly-si-mp3-default-text' ) : null;
+		var reset   = section ? section.querySelector( '.servantly-si-mp3-use-default' ) : null;
+		chk.dataset.followsDefault = follows ? '1' : '0';
+		if ( text ) { text.textContent = follows ? text.dataset.follows : text.dataset.override; }
+		if ( reset ) { reset.style.display = follows ? 'none' : ''; }
+	}
+
+	document.querySelectorAll( '.servantly-si-res-enabled[data-resource="mp3"]' ).forEach( function ( chk ) {
+		chk.addEventListener( 'change', function () {
+			servantlyMp3SetFollows( chk, false );
+		} );
+
+		var section = chk.closest( '.servantly-si-res-section' );
+		var reset   = section ? section.querySelector( '.servantly-si-mp3-use-default' ) : null;
+		if ( reset ) {
+			reset.addEventListener( 'click', function () {
+				chk.checked = '1' === chk.dataset.siteDefault;
+				servantlyMp3SetFollows( chk, true );
+				servantlyMarkDirty();
+			} );
+		}
 	} );
 
 	/* ── PDF media picker ────────────────────────────────────────────────────── */
@@ -491,7 +532,9 @@
 
 			// MP3.
 			var mp3Chk = resRow ? resRow.querySelector( '.servantly-si-res-enabled[data-resource="mp3"]' ) : null;
-			if ( mp3Chk ) { data.append( 'mp3_enabled', mp3Chk.checked ? '1' : '0' ); }
+			if ( mp3Chk ) {
+				data.append( 'mp3_enabled', '1' === mp3Chk.dataset.followsDefault ? 'default' : ( mp3Chk.checked ? '1' : '0' ) );
+			}
 			var mp3Url = resRow ? resRow.querySelector( '.servantly-si-mp3-url' ) : null;
 			if ( mp3Url ) { data.append( 'mp3_url', mp3Url.value ); }
 

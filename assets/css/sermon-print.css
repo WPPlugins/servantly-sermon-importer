@@ -1,0 +1,231 @@
+/* ==========================================================================
+   Servantly Sermon Importer — printable notes / transcript page
+   Loaded only on ?servantly_print=notes|transcript, after sermons.css.
+   ========================================================================== */
+
+@page {
+	margin: 0.6in;
+}
+
+html {
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+
+body.servantly-print {
+	margin: 0;
+	background: var(--servantly-page-bg, #f3f2f0);
+	color: var(--servantly-text-primary, #222);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* ── Screen-only toolbar ────────────────────────────────────────────────── */
+.servantly-print__toolbar {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	max-width: 8.5in;
+	margin: 0 auto;
+	padding: 14px 20px;
+	box-sizing: border-box;
+	background: var(--servantly-page-bg, #f3f2f0);
+}
+
+.servantly-print__back {
+	color: var(--servantly-navy, #1a2744);
+	font-size: .9rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.servantly-print__back:hover,
+.servantly-print__back:focus-visible {
+	text-decoration: underline;
+}
+
+.servantly-print__button {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 10px 20px;
+	border: 0;
+	border-radius: 6px;
+	background: var(--servantly-navy, #1a2744);
+	color: #fff;
+	font: inherit;
+	font-size: .9rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.servantly-print__button:hover {
+	background: var(--servantly-navy-dark, #0f1a30);
+}
+
+.servantly-print__button:focus-visible,
+.servantly-print__back:focus-visible {
+	outline: 2px solid var(--servantly-gold, #b8860b);
+	outline-offset: 2px;
+}
+
+/* ── Page ───────────────────────────────────────────────────────────────── */
+.servantly-print__page {
+	max-width: 8.5in;
+	margin: 0 auto 40px;
+	padding: 0.7in 0.75in;
+	box-sizing: border-box;
+	background: var(--servantly-card-bg, #fff);
+	box-shadow: 0 4px 24px rgba(0, 0, 0, .1);
+}
+
+.servantly-print__header {
+	margin: 0 0 24px;
+	padding: 0 0 18px;
+	border-bottom: 2px solid var(--servantly-gold, #b8860b);
+}
+
+.servantly-print__title {
+	margin: 0 0 8px;
+	font-size: 1.75rem;
+	line-height: 1.2;
+	color: var(--servantly-navy, #1a2744);
+}
+
+.servantly-print__meta {
+	margin: 0;
+	font-size: .9rem;
+	color: var(--servantly-text-secondary, #666);
+}
+
+/* The drawer body rules in sermons.css assume a scrolling flex panel. */
+.servantly-print .servantly-print__body {
+	flex: none !important;
+	overflow: visible !important;
+	padding: 0 !important;
+	font-size: 1rem !important;
+}
+
+
+/* Keep cards, rows and paragraphs whole instead of slicing them at a page edge. */
+.servantly-print .servantly-print__body :is(p, li, blockquote, figure, img, table, tr, h1, h2, h3, h4, div[style*="grid"], div[style*="flex"], div:not(:has(div, section, ul, ol, table))) {
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+
+.servantly-print .servantly-print__body :is(h1, h2, h3, h4, .ccla-section-label) {
+	break-after: avoid;
+	page-break-after: avoid;
+}
+
+.servantly-print .servantly-print__body img {
+	max-width: 100%;
+	height: auto;
+}
+
+/* ── Ruled note-taking column ──────────────────────────────────────────────
+ * Drawn as a background on the right of the content (no grid), so it runs
+ * onto every page and the content can be split across pages cleanly.     */
+.servantly-print__sheet {
+	position: relative;
+}
+
+.servantly-print__lines {
+	display: none;
+}
+
+.servantly-print--lines .servantly-print__body {
+	--servantly-rule: 0.34in;
+	padding-right: calc(40% + 0.3in) !important;
+	min-height: 6.5in;
+	background-color: #fff;
+	background-image:
+		linear-gradient(#d6d3cf, #d6d3cf),
+		linear-gradient(to bottom, #fff calc(100% - 1px), #c8c8c8 calc(100% - 1px));
+	background-size: 1px 100%, calc(40% - 0.2in) var(--servantly-rule);
+	background-position: 60% 0, 100% 0;
+	background-repeat: no-repeat, repeat-y;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+	-webkit-box-decoration-break: slice;
+	box-decoration-break: slice;
+}
+
+.servantly-print--lines .servantly-print__lines {
+	display: block;
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: calc(40% - 0.2in);
+	background: #fff;
+}
+
+.servantly-print__lines-label {
+	display: block;
+	font-size: .72rem;
+	font-weight: 700;
+	letter-spacing: .12em;
+	line-height: 0.34in;
+	text-transform: uppercase;
+	color: var(--servantly-text-secondary, #777);
+}
+
+.servantly-print__footer {
+	margin: 32px 0 0;
+	padding: 12px 0 0;
+	border-top: 1px solid var(--servantly-border, #e0ddd9);
+	font-size: .75rem;
+	color: var(--servantly-text-secondary, #888);
+	word-break: break-all;
+	break-inside: avoid;
+}
+
+@media screen and (max-width: 640px) {
+	.servantly-print__page {
+		margin-bottom: 0;
+		padding: 28px 20px;
+		box-shadow: none;
+	}
+
+	.servantly-print__title {
+		font-size: 1.4rem;
+	}
+
+	/* No room for a notes column on a phone screen; printing still shows it. */
+	.servantly-print--lines .servantly-print__body {
+		padding-right: 0 !important;
+		min-height: 0;
+		background: none;
+	}
+
+	.servantly-print--lines .servantly-print__lines {
+		display: none;
+	}
+}
+
+@media print {
+	body.servantly-print {
+		background: #fff;
+	}
+
+	.servantly-print__toolbar {
+		display: none !important;
+	}
+
+	.servantly-print__page {
+		max-width: none;
+		margin: 0;
+		padding: 0;
+		box-shadow: none;
+		background: #fff;
+	}
+
+	.servantly-print .servantly-print__body a {
+		color: inherit !important;
+	}
+}

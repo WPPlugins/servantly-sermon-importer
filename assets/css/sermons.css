@@ -1048,20 +1048,41 @@ body.servantly-sermon-page .wp-block-embed iframe {
 /* Header */
 .servantly-res-drawer__header {
 	display: flex !important;
-	align-items: center !important;
+	align-items: flex-start !important;
 	justify-content: space-between !important;
-	padding: 18px 20px 16px !important;
-	border-bottom: 1px solid var(--servantly-border, #e0ddd9) !important;
+	gap: 12px !important;
+	padding: 20px 20px 16px !important;
+	border-bottom: 2px solid var(--servantly-gold, #b8860b) !important;
 	flex-shrink: 0 !important;
-	background: var(--servantly-surface-bg, #f5f5f4) !important;
+	background: var(--servantly-card-bg, #ffffff) !important;
+}
+
+.servantly-res-drawer__heading {
+	flex: 1 1 auto !important;
+	min-width: 0 !important;
 }
 
 .servantly-res-drawer__title {
 	margin: 0 !important;
-	font-size: 1.05rem !important;
+	font-size: 1.25rem !important;
 	font-weight: 700 !important;
 	color: var(--servantly-navy, #1a2744) !important;
-	line-height: 1.3 !important;
+	line-height: 1.25 !important;
+	overflow-wrap: anywhere !important;
+}
+
+.servantly-res-drawer__meta {
+	margin: 6px 0 0 !important;
+	font-size: .85rem !important;
+	line-height: 1.4 !important;
+	color: var(--servantly-text-secondary, #6b7280) !important;
+}
+
+/* The drawer header already names the sermon, so hide the "Sermon Study Guide" /
+   church-name intro that legacy .ccla-guide notes open with. */
+.servantly-res-drawer__body .ccla-guide > p:first-child:not(.ccla-section-label ~ *),
+.servantly-res-drawer__body .ccla-guide > p:first-child + p:not(.ccla-section-label ~ *) {
+	display: none !important;
 }
 
 .servantly-res-drawer__close {
@@ -2741,3 +2762,198 @@ body.servantly-drawer-open {
 	}
 }
 
+
+/* ==========================================================================
+   v2.3.0 — Printer icon in the notes / transcript drawer header
+   Only rendered when "Show a printer icon in this drawer" is on.
+   ========================================================================== */
+.servantly-res-drawer__actions {
+	display: flex !important;
+	align-items: center !important;
+	gap: 8px !important;
+	flex-shrink: 0 !important;
+}
+
+.servantly-res-drawer__print {
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	width: 36px !important;
+	height: 36px !important;
+	box-sizing: border-box !important;
+	background: transparent !important;
+	border: 1.5px solid var(--servantly-border, #d1d5db) !important;
+	border-radius: 50% !important;
+	color: var(--servantly-gray-500, #6b7280) !important;
+	text-decoration: none !important;
+	box-shadow: none !important;
+	padding: 0 !important;
+	transition: background .15s, color .15s, border-color .15s !important;
+}
+
+.servantly-res-drawer__print:hover {
+	background: var(--servantly-surface-bg, #f3f4f6) !important;
+	color: var(--servantly-text-primary, #111) !important;
+	border-color: #9ca3af !important;
+}
+
+.servantly-res-drawer__print:focus-visible {
+	outline: 2px solid var(--servantly-gold) !important;
+	outline-offset: 2px !important;
+}
+
+/* ── Printing a drawer in place ──────────────────────────────────────────── *
+ * The printer icon adds body.servantly-printing and .is-printing to the     *
+ * drawer, lays it out for paper (off-screen, so the script can measure it   *
+ * and fill the last page with note lines), then opens the print dialog.     *
+ * Only that drawer is printed. Plain block flow (no grid) so every browser  *
+ * can split it across pages cleanly.                                        *
+ * -------------------------------------------------------------------------- */
+.servantly-res-drawer__lines-label,
+.servantly-res-drawer__more-lines,
+.servantly-res-drawer__print-footer {
+	display: none !important;
+}
+
+@media screen {
+	body.servantly-printing .servantly-res-drawer.is-printing {
+		position: absolute !important;
+		inset: 0 auto auto -10000px !important;
+		width: 7.5in !important;
+		visibility: hidden !important;
+	}
+}
+
+body.servantly-printing .servantly-res-drawer.is-printing {
+	--servantly-rule: 0.34in;
+	display: block !important;
+	background: none !important;
+	color: #222;
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__panel {
+	display: block !important;
+	width: auto !important;
+	height: auto !important;
+	max-height: none !important;
+	overflow: visible !important;
+	transform: none !important;
+	transition: none !important;
+	box-shadow: none !important;
+	border-radius: 0 !important;
+	background: #fff !important;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__header {
+	position: static !important;
+	padding: 0 0 14px !important;
+	background: none !important;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__header::before,
+.servantly-res-drawer.is-printing .servantly-res-drawer__actions {
+	display: none !important;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__title {
+	font-size: 1.6rem !important;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__body {
+	position: relative !important;
+	flex: none !important;
+	overflow: visible !important;
+	padding: 22px 0 0 !important;
+	font-size: 1rem !important;
+}
+
+/* Keep cards, rows and paragraphs whole instead of slicing them at a page edge. */
+.servantly-res-drawer.is-printing .servantly-res-drawer__body :is(p, li, blockquote, figure, img, table, tr, h1, h2, h3, h4, div[style*="grid"], div[style*="flex"], div:not(:has(div, section, ul, ol, table))) {
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__body :is(h1, h2, h3, h4, .ccla-section-label) {
+	break-after: avoid;
+	page-break-after: avoid;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__body a {
+	color: inherit !important;
+}
+
+.servantly-res-drawer.is-printing .servantly-res-drawer__print-footer {
+	display: block !important;
+	margin: 32px 0 0 !important;
+	padding: 12px 0 0 !important;
+	border-top: 1px solid #d6d3cf !important;
+	font-size: .75rem !important;
+	line-height: 1.5 !important;
+	color: #888 !important;
+	word-break: break-all !important;
+	break-inside: avoid;
+}
+
+/* Optional ruled "My Notes" column: drawn as a background on the right of the
+   content, so it continues onto every page the notes run to. */
+.servantly-res-drawer--lines.is-printing .servantly-res-drawer__body {
+	padding-right: calc(40% + 0.3in) !important;
+	min-height: 6.5in;
+	background-color: #fff !important;
+	background-image:
+		linear-gradient(#d6d3cf, #d6d3cf),
+		linear-gradient(to bottom, #fff calc(100% - 1px), #c8c8c8 calc(100% - 1px)) !important;
+	background-size: 1px 100%, calc(40% - 0.2in) var(--servantly-rule) !important;
+	background-position: 60% 22px, 100% 22px !important;
+	background-repeat: no-repeat, repeat-y !important;
+	-webkit-box-decoration-break: slice;
+	box-decoration-break: slice;
+}
+
+.servantly-res-drawer--lines.is-printing .servantly-res-drawer__lines-label {
+	display: block !important;
+	position: absolute !important;
+	top: 0;
+	right: 0;
+	width: calc(40% - 0.2in);
+	padding-top: 22px;
+	background: #fff;
+	font-size: .72rem;
+	font-weight: 700;
+	letter-spacing: .12em;
+	line-height: var(--servantly-rule);
+	text-transform: uppercase;
+	color: #777;
+}
+
+/* Full-width lines that fill whatever is left of the last page (height set by script). */
+.servantly-res-drawer--lines.is-printing .servantly-res-drawer__more-lines {
+	display: block !important;
+	margin-top: 18px;
+	background-color: #fff;
+	background-image: linear-gradient(to bottom, #fff calc(100% - 1px), #c8c8c8 calc(100% - 1px));
+	background-size: 100% var(--servantly-rule);
+	background-repeat: repeat-y;
+}
+
+@media print {
+	html:has(body.servantly-printing),
+	body.servantly-printing {
+		height: auto !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		overflow: visible !important;
+		background: #fff !important;
+	}
+
+	body.servantly-printing > :not(.servantly-res-drawer.is-printing) {
+		display: none !important;
+	}
+
+	body.servantly-printing .servantly-res-drawer.is-printing {
+		position: static !important;
+		inset: auto !important;
+	}
+}

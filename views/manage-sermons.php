@@ -29,6 +29,7 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 	$lbl_mp3       = ! empty( $si_opts['resource_mp3_label'] ) ? $si_opts['resource_mp3_label'] : __( 'Download Sermon MP3', 'servantly-sermon-importer' );
 	$lbl_notes     = ! empty( $si_opts['resource_notes_label'] ) ? $si_opts['resource_notes_label'] : __( 'Sermon Notes', 'servantly-sermon-importer' );
 	$lbl_trans     = ! empty( $si_opts['resource_transcript_label'] ) ? $si_opts['resource_transcript_label'] : __( 'Sermon Transcript', 'servantly-sermon-importer' );
+	$mp3_default   = is_array( $si_opts ) && isset( $si_opts['resource_mp3_default'] ) && '1' === (string) $si_opts['resource_mp3_default'];
 	$all_speakers  = get_terms(
 		array(
 			'taxonomy'   => 'servantly_si_sermon_speaker',
@@ -127,8 +128,11 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 						: '';
 			$post_date_iso     = get_the_date( 'Y-m-d', $sermon_post_id );
 			$post_date_fmt     = get_the_date( 'M j, Y', $sermon_post_id );
-			$res_mp3_enabled   = get_post_meta( $sermon_post_id, 'sermon_mp3_enabled', true );
+			$res_mp3_choice    = (string) get_post_meta( $sermon_post_id, 'sermon_mp3_enabled', true );
+			$res_mp3_follows   = '1' !== $res_mp3_choice && '0' !== $res_mp3_choice;
+			$res_mp3_enabled   = SERVANTLY_SI_Template::mp3_button_enabled( $sermon_post_id );
 			$res_mp3_url       = get_post_meta( $sermon_post_id, 'sermon_mp3_url', true );
+			$res_mp3_podcast   = SERVANTLY_SI_Template::detect_podcast_audio_url( $sermon_post_id );
 			$res_notes_enabled = get_post_meta( $sermon_post_id, 'sermon_notes_enabled', true );
 			$res_notes_type    = get_post_meta( $sermon_post_id, 'sermon_notes_type', true ) ? get_post_meta( $sermon_post_id, 'sermon_notes_type', true ) : 'pdf';
 			$res_notes_pdf     = get_post_meta( $sermon_post_id, 'sermon_notes_pdf_url', true );
@@ -352,20 +356,45 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 						type="checkbox"
 						class="servantly-si-res-enabled"
 						data-resource="mp3"
-						<?php checked( $res_mp3_enabled, '1' ); ?>
+						data-site-default="<?php echo $mp3_default ? '1' : '0'; ?>"
+						data-follows-default="<?php echo $res_mp3_follows ? '1' : '0'; ?>"
+						<?php checked( $res_mp3_enabled ); ?>
 					>
 					<?php
 					/* translators: %s: admin-configured button label */
 					printf( esc_html__( 'Show "%s" button', 'servantly-sermon-importer' ), esc_html( $lbl_mp3 ) );
 					?>
 				</label>
+				<p class="servantly-si-mp3-default-note" style="margin:0 0 8px;padding-left:22px;font-size:11px;color:#646970;">
+					<span class="servantly-si-mp3-default-text" data-follows="<?php echo esc_attr( $mp3_default ? __( 'Following the site default (on).', 'servantly-sermon-importer' ) : __( 'Following the site default (off).', 'servantly-sermon-importer' ) ); ?>" data-override="<?php echo esc_attr( $mp3_default ? __( 'Set for this sermon (site default is on).', 'servantly-sermon-importer' ) : __( 'Set for this sermon (site default is off).', 'servantly-sermon-importer' ) ); ?>">
+						<?php
+						if ( $res_mp3_follows ) {
+							echo esc_html( $mp3_default ? __( 'Following the site default (on).', 'servantly-sermon-importer' ) : __( 'Following the site default (off).', 'servantly-sermon-importer' ) );
+						} else {
+							echo esc_html( $mp3_default ? __( 'Set for this sermon (site default is on).', 'servantly-sermon-importer' ) : __( 'Set for this sermon (site default is off).', 'servantly-sermon-importer' ) );
+						}
+						?>
+					</span>
+					<button type="button" class="button-link servantly-si-mp3-use-default" style="font-size:11px;<?php echo $res_mp3_follows ? 'display:none;' : ''; ?>">
+						<?php esc_html_e( 'Use site default', 'servantly-sermon-importer' ); ?>
+					</button>
+				</p>
 				<div class="servantly-si-res-fields servantly-si-res-fields--mp3" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-left:22px;">
 					<button type="button" class="button servantly-si-mp3-pick" data-post-id="<?php echo esc_attr( $sermon_post_id ); ?>">
 						<?php esc_html_e( '↑ Upload / Choose MP3', 'servantly-sermon-importer' ); ?>
 					</button>
-					<span class="servantly-si-mp3-filename" style="font-size:11px;color:#555;font-style:italic;">
-						<?php echo $res_mp3_url ? esc_html( basename( $res_mp3_url ) ) : esc_html__( '(no file selected)', 'servantly-sermon-importer' ); ?>
+					<?php
+					$mp3_podcast_text = '' !== $res_mp3_podcast
+						/* translators: %s: audio file name found on the post by a podcast plugin */
+						? sprintf( __( 'Using podcast audio: %s', 'servantly-sermon-importer' ), basename( (string) wp_parse_url( $res_mp3_podcast, PHP_URL_PATH ) ) )
+						: __( '(no file selected)', 'servantly-sermon-importer' );
+					?>
+					<span class="servantly-si-mp3-filename" data-fallback="<?php echo esc_attr( $mp3_podcast_text ); ?>" style="font-size:11px;color:#555;font-style:italic;">
+						<?php echo $res_mp3_url ? esc_html( basename( $res_mp3_url ) ) : esc_html( $mp3_podcast_text ); ?>
 					</span>
+					<button type="button" class="button-link servantly-si-mp3-clear" style="font-size:11px;<?php echo $res_mp3_url ? '' : 'display:none;'; ?>">
+						<?php echo '' !== $res_mp3_podcast ? esc_html__( 'Remove (use podcast audio)', 'servantly-sermon-importer' ) : esc_html__( 'Remove', 'servantly-sermon-importer' ); ?>
+					</button>
 					<input type="hidden" class="servantly-si-mp3-url" value="<?php echo esc_attr( $res_mp3_url ); ?>">
 				</div>
 			</div>
