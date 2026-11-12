@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.15
+Stable tag: 2.2.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -67,6 +67,47 @@ The plugin adds a single admin menu, **Sermon Importer**, with tabs (not separat
 
 * **Page template:** In the block or classic editor, choose the **Sermon Archive** template (`page-sermons.php` supplied by the plugin) for the page that should render the full archive experience.
 * **Shortcodes:** `[servantly_latest_sermon]` and `[servantly_watch]` as described above. Styles and scripts live under the plugin’s `assets/` directory.
+
+= Single Sermon Layouts =
+
+Choose a layout under **Sermon Importer → Design**: Classic (default), Hero, Minimal, Sidebar, **Editorial** or **Showcase**.
+
+* **Editorial** — Clean single column: large title, video, buttons, then the description as readable sections, with tags at the bottom.
+* **Showcase** — A header band in your secondary accent color, the video overlapping it, and a two-column layout with an "At a Glance" card (passage, speaker, series, date and resource buttons). Stacks into one column whenever the space it has is narrower than 900px, such as on phones or in a theme with a narrow content column.
+
+Colors come from your palette. By default Editorial and Showcase use your theme's fonts: titles and section headings use the theme's heading font, and everything else uses its body font.
+
+To use other fonts, check **Use custom fonts** under Design → Single Sermon Page and enter a heading and/or body font stack. The fonts must already be loaded by your theme or another plugin. If you leave a field blank, you can set the matching variable in your own CSS instead:
+
+    :root {
+        --servantly-font-heading: "Your Heading Font", serif;
+        --servantly-font-body: "Your Body Font", sans-serif;
+    }
+
+= Structured descriptions (optional) =
+
+Any sermon description works in every layout, including plain text. Descriptions marked up with the section classes below get enhanced styling in the Editorial and Showcase layouts: large section headings, a lead paragraph, a takeaways card, numbered theme cards and a scripture references list. In the Showcase layout, the scripture references section (`servantly-desc__sec--refs`) is moved out of the description and into the sidebar.
+
+Write the description on a single line, with no line breaks between tags. Line breaks in plain-text descriptions become `<br>` tags; in HTML descriptions they are left alone.
+
+    <div class="servantly-desc__summary"><section class="servantly-desc__sec servantly-desc__sec--summary"><h2 class="servantly-desc__section-label">Summary</h2><p class="servantly-desc__lead">…</p></section><section class="servantly-desc__sec servantly-desc__sec--takeaways"><h2 class="servantly-desc__section-label">Key Takeaways</h2><ul class="servantly-desc__takeaways"><li class="servantly-desc__takeaway"><span class="servantly-desc__check" aria-hidden="true">&#10003;</span><span>…</span></li></ul></section><section class="servantly-desc__sec servantly-desc__sec--themes"><h2 class="servantly-desc__section-label">Main Themes</h2><ol class="servantly-desc__themes"><li><h3 class="servantly-desc__theme-title">…</h3><p class="servantly-desc__theme-text">…</p></li></ol></section><section class="servantly-desc__sec servantly-desc__sec--refs"><h2 class="servantly-desc__section-label">Scripture References</h2><ul class="servantly-desc__refs"><li class="servantly-desc__ref"><span class="servantly-desc__ref-verse">John 3:16</span><span class="servantly-desc__ref-note">…</span></li></ul></section></div>
+
+The `ccla-*` equivalents (`ccla-sec`, `ccla-sec--refs`, `ccla-lead`, `ccla-takeaways`, `ccla-themes`, `ccla-theme-title`, `ccla-refs`, `ccla-ref`, …) are accepted as backward-compatible aliases.
+
+= Developer Hooks =
+
+Single sermon pages:
+
+* `do_action( 'servantly_si_single_after_description', int $post_id )` — Fires right after the description in every layout (also when a sermon has no description). Echo HTML to output it.
+* `do_action( 'servantly_si_single_sidebar', int $post_id )` — Showcase layout only. Fires inside the sidebar, after the scripture references card and before the Topics card. Wrap your HTML in `<div class="servantly-single__card">` to match the other cards.
+* `apply_filters( 'servantly_si_glance_title', string $title, int $post_id )` — Heading of the Showcase "At a Glance" card.
+* `apply_filters( 'servantly_si_topics_title', string $title, int $post_id )` — Heading of the Showcase "Topics" card.
+
+Example:
+
+    add_action( 'servantly_si_single_after_description', function ( $post_id ) {
+        echo '<p class="my-church-cta"><a href="/connect/">Plan a visit</a></p>';
+    } );
 
 = REST API =
 
@@ -316,6 +357,14 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.2.0 =
+* Feature: Two new single sermon layouts on the Design tab. **Editorial** is a clean single column with the description before the tags. **Showcase** has an accent header band, the video overlapping it, an "At a Glance" card and a sidebar. Classic stays the default, so nothing changes until you pick a new layout.
+* Feature: Optional structured description markup (`servantly-desc__sec`, `servantly-desc__lead`, `servantly-desc__refs` and more, with `ccla-*` aliases) for enhanced styling in the new layouts. Showcase moves the scripture references section into the sidebar.
+* Feature: The new layouts use the theme's heading and body fonts by default. A new **Use custom fonts** option on the Design tab sets other fonts, either from its two fields or from the new `--servantly-font-heading` and `--servantly-font-body` CSS variables.
+* Feature: The Showcase and Editorial breakpoints follow the width the layout actually has, so they also stack in narrow theme content columns. Older browsers without container query support fall back to screen-width breakpoints.
+* Feature: New hooks `servantly_si_single_after_description` (all layouts) and `servantly_si_single_sidebar` (Showcase), plus the `servantly_si_glance_title` and `servantly_si_topics_title` filters.
+* Fix: HTML sermon descriptions no longer get a `<br />` added at every line break, which created large gaps between sections. Plain-text descriptions still keep their line breaks.
+
 = 2.1.15 =
 * Feature: New option under "Hide vertical videos" to also skip WhoKnew Signal push notifications for hidden vertical videos, so they go to YouTube only. Landscape sermons still notify subscribers as usual.
 
@@ -398,6 +447,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Two new optional single sermon layouts (Editorial and Showcase) and a fix for large gaps in HTML sermon descriptions. Classic stays the default.
 
 = 2.1.15 =
 Optional setting to stop push notifications for hidden vertical videos. Off by default.

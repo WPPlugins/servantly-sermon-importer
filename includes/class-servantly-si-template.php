@@ -28,6 +28,44 @@ class SERVANTLY_SI_Template {
 	private const SERMON_BG = '#e9e8e7';
 
 	/**
+	 * Allowed values for the single_sermon_layout setting.
+	 */
+	public const SINGLE_LAYOUTS = array( 'classic', 'hero', 'minimal', 'sidebar', 'editorial', 'showcase' );
+
+	/**
+	 * Reduce a font-family value to characters that are safe inside a CSS declaration.
+	 *
+	 * Keeps letters, digits, spaces, commas, quotes, hyphens, underscores and dots.
+	 * A quote type that appears an odd number of times is removed entirely, so an
+	 * unclosed string can never swallow the rest of the inline stylesheet.
+	 *
+	 * @since 2.2.0
+	 * @param mixed $value Raw value.
+	 * @return string Font stack, or '' when nothing usable remains.
+	 */
+	public static function sanitize_font_stack( $value ): string {
+		$stack = sanitize_text_field( (string) $value );
+		$stack = (string) preg_replace( '/[^A-Za-z0-9 ,\'"\-_.]/', '', $stack );
+		foreach ( array( '"', "'" ) as $quote ) {
+			if ( 1 === substr_count( $stack, $quote ) % 2 ) {
+				$stack = str_replace( $quote, '', $stack );
+			}
+		}
+		$stack = trim( (string) preg_replace( '/\s+/', ' ', $stack ), ' ,' );
+		return substr( $stack, 0, 200 );
+	}
+
+	/**
+	 * Whether the "Use custom fonts" Design setting is on.
+	 *
+	 * @param array $opts Plugin options.
+	 * @return bool
+	 */
+	private static function custom_fonts_enabled( array $opts ): bool {
+		return isset( $opts['single_custom_fonts'] ) && '1' === (string) $opts['single_custom_fonts'];
+	}
+
+	/**
 	 * Register hooks. Called once from the main plugin file.
 	 */
 	public function register(): void {
@@ -204,6 +242,23 @@ class SERVANTLY_SI_Template {
 				'body.servantly-sermon-page .container-wrap{background-color:' . esc_attr( $bg ) . ' !important;background:' . esc_attr( $bg ) . ' !important;}'
 			);
 
+			$font_layout = isset( $opts['single_sermon_layout'] ) ? sanitize_key( $opts['single_sermon_layout'] ) : 'classic';
+			if ( in_array( $font_layout, array( 'editorial', 'showcase' ), true ) && self::custom_fonts_enabled( is_array( $opts ) ? $opts : array() ) ) {
+				$font_vars = '';
+				foreach ( array(
+					'single_font_heading' => '--servantly-font-heading',
+					'single_font_body'    => '--servantly-font-body',
+				) as $key => $var ) {
+					$stack = self::sanitize_font_stack( $opts[ $key ] ?? '' );
+					if ( '' !== $stack ) {
+						$font_vars .= $var . ':' . $stack . ';';
+					}
+				}
+				if ( '' !== $font_vars ) {
+					wp_add_inline_style( 'servantlySermons', ':root{' . $font_vars . '}' );
+				}
+			}
+
 			wp_enqueue_script(
 				'servantlySermonBgFix',
 				SERVANTLY_SI_URL . 'assets/js/sermon-bg-fix.js',
@@ -305,9 +360,15 @@ class SERVANTLY_SI_Template {
 		$opts = get_option( 'servantly_si_options', array() );
 
 		$post_id   = get_the_ID();
+		$title     = esc_html( get_the_title( $post_id ) );
 		$scripture = sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_scripture', true ) );
 		$youtube   = esc_url( (string) get_post_meta( $post_id, 'sermon_youtube_url', true ) );
 		$post_date = get_the_date( 'F j, Y', $post_id );
+
+		$layout = isset( $opts['single_sermon_layout'] ) ? sanitize_key( $opts['single_sermon_layout'] ) : 'classic';
+		if ( ! in_array( $layout, self::SINGLE_LAYOUTS, true ) ) {
+			$layout = 'classic';
+		}
 
 		$speaker_terms = wp_get_post_terms( $post_id, 'servantly_si_sermon_speaker' );
 		$book_terms    = wp_get_post_terms( $post_id, 'servantly_si_sermon_book' );
@@ -321,65 +382,55 @@ class SERVANTLY_SI_Template {
 		$book    = $book_term ? esc_html( $book_term->name ) : '';
 		$series  = $series_term ? esc_html( $series_term->name ) : '';
 
-		// ── Header meta block (before content) ───────────────────────────
-		$before = '<div class="servantly-single__meta">'
-			. '<h1 class="servantly-single__title">' . esc_html( get_the_title( $post_id ) ) . '</h1>';
+		$speaker_url = $this->term_url( $speaker_term, 'servantly_si_sermon_speaker' );
+		$book_url    = $this->term_url( $book_term, 'servantly_si_sermon_book' );
+		$series_url  = $this->term_url( $series_term, 'servantly_si_sermon_series' );
 
 		// Speaker — Date (CCCH pattern: "Jack Hibbs – 04/12/2026").
-		$before .= '<p class="servantly-single__byline">';
-		if ( $speaker && $speaker_term ) {
-			$speaker_url = get_term_link( $speaker_term, 'servantly_si_sermon_speaker' );
-			if ( ! is_wp_error( $speaker_url ) ) {
-				$before .= '<a href="' . esc_url( $speaker_url ) . '" class="servantly-single__speaker-link">' . $speaker . '</a>';
-			} else {
-				$before .= '<span class="servantly-single__speaker">' . $speaker . '</span>';
-			}
+		$byline = '<p class="servantly-single__byline">';
+		if ( $speaker ) {
+			$byline .= $speaker_url
+				? '<a href="' . esc_url( $speaker_url ) . '" class="servantly-single__speaker-link">' . $speaker . '</a>'
+				: '<span class="servantly-single__speaker">' . $speaker . '</span>';
 		}
 		if ( $speaker && $post_date ) {
-			$before .= '<span class="servantly-single__byline-sep"> &bull; </span>';
+			$byline .= '<span class="servantly-single__byline-sep"> &bull; </span>';
 		}
 		if ( $post_date ) {
-			$before .= '<span class="servantly-single__date">' . esc_html( $post_date ) . '</span>';
+			$byline .= '<span class="servantly-single__date">' . esc_html( $post_date ) . '</span>';
 		}
-		$before .= '</p>';
+		$byline .= '</p>';
 
 		// Series badge (shown as a pill just below the byline if present).
-		if ( $series && $series_term ) {
-			$series_url = get_term_link( $series_term, 'servantly_si_sermon_series' );
-			$before    .= '<p class="servantly-single__series-line">';
-			if ( ! is_wp_error( $series_url ) ) {
-				$before .= '<a href="' . esc_url( $series_url ) . '" class="servantly-single__series-badge">' . $series . '</a>';
-			} else {
-				$before .= '<span class="servantly-single__series-badge">' . $series . '</span>';
-			}
-			$before .= '</p>';
+		$series_line = '';
+		if ( $series ) {
+			$series_line = '<p class="servantly-single__series-line">'
+				. ( $series_url
+					? '<a href="' . esc_url( $series_url ) . '" class="servantly-single__series-badge">' . $series . '</a>'
+					: '<span class="servantly-single__series-badge">' . $series . '</span>' )
+				. '</p>';
 		}
 
 		// Scripture reference.
+		$bible_url = '';
+		if ( $scripture && ! empty( $opts['scripture_link_enabled'] ) && '1' === $opts['scripture_link_enabled'] ) {
+			$bible_url = $this->build_bible_url( $scripture, sanitize_text_field( $opts['scripture_link_translation'] ?? '100' ) );
+		}
+
+		$scripture_line = '';
 		if ( $scripture ) {
-			$sc_enabled = ! empty( $opts['scripture_link_enabled'] ) && '1' === $opts['scripture_link_enabled'];
-			$sc_version = sanitize_text_field( $opts['scripture_link_translation'] ?? '100' );
-			$bible_url  = $sc_enabled ? $this->build_bible_url( $scripture, $sc_version ) : '';
-
-			$before .= '<p class="servantly-single__scripture">'
-				. '<span class="servantly-single__scripture-label">' . esc_html__( 'Reference:', 'servantly-sermon-importer' ) . '</span> ';
-
-			if ( $bible_url ) {
-				$before .= '<a href="' . esc_url( $bible_url ) . '" target="_blank" rel="noopener noreferrer" class="servantly-single__scripture-link">'
-					. esc_html( $scripture )
-					. '</a>';
-			} else {
-				$before .= esc_html( $scripture );
-			}
-
-			$before .= '</p>';
+			$scripture_line = '<p class="servantly-single__scripture">'
+				. '<span class="servantly-single__scripture-label">' . esc_html__( 'Reference:', 'servantly-sermon-importer' ) . '</span> '
+				. ( $bible_url ? $this->bible_link( $scripture, $bible_url, 'servantly-single__scripture-link' ) : esc_html( $scripture ) )
+				. '</p>';
 		}
 
 		// Embedded video player.
+		$player = '';
 		if ( $youtube ) {
 			$embed_url = $this->youtube_embed_url( $youtube );
 			if ( $embed_url ) {
-				$before .= '<div class="servantly-single__player-wrap">'
+				$player = '<div class="servantly-single__player-wrap">'
 					. '<iframe'
 					. ' src="' . esc_url( $embed_url . '?rel=0&iv_load_policy=3&color=white&playsinline=1' ) . '"'
 					. ' title="' . esc_attr( get_the_title( $post_id ) ) . '"'
@@ -392,36 +443,28 @@ class SERVANTLY_SI_Template {
 		}
 
 		// ── Download resource buttons ─────────────────────────────────────
-		$before .= $this->build_resource_buttons( $post_id );
-		$before .= '</div>';
+		$resources = $this->build_resource_buttons( $post_id );
 
 		// ── Tag badges (after content) ────────────────────────────────────
 		// All tags share the same .servantly-single__tag class (one dark style,
 		// matching CCCH's uniform badge presentation).
-		$after = '';
-		$tags  = array();
+		$tags = array();
 
 		if ( $book_term ) {
-			$book_url = get_term_link( $book_term, 'servantly_si_sermon_book' );
-			$url      = ! is_wp_error( $book_url ) ? esc_url( $book_url ) : '';
-			$tags[]   = $url
-				? '<a href="' . $url . '" class="servantly-single__tag">' . $book . '</a>'
+			$tags[] = $book_url
+				? '<a href="' . esc_url( $book_url ) . '" class="servantly-single__tag">' . $book . '</a>'
 				: '<span class="servantly-single__tag">' . $book . '</span>';
 		}
 
 		if ( $series_term ) {
-			$series_url_link = get_term_link( $series_term, 'servantly_si_sermon_series' );
-			$url             = ! is_wp_error( $series_url_link ) ? esc_url( $series_url_link ) : '';
-			$tags[]          = $url
-				? '<a href="' . $url . '" class="servantly-single__tag">' . $series . '</a>'
+			$tags[] = $series_url
+				? '<a href="' . esc_url( $series_url ) . '" class="servantly-single__tag">' . $series . '</a>'
 				: '<span class="servantly-single__tag">' . $series . '</span>';
 		}
 
 		if ( $speaker_term ) {
-			$speaker_tag_url = get_term_link( $speaker_term, 'servantly_si_sermon_speaker' );
-			$url             = ! is_wp_error( $speaker_tag_url ) ? esc_url( $speaker_tag_url ) : '';
-			$tags[]          = $url
-				? '<a href="' . $url . '" class="servantly-single__tag">' . $speaker . '</a>'
+			$tags[] = $speaker_url
+				? '<a href="' . esc_url( $speaker_url ) . '" class="servantly-single__tag">' . $speaker . '</a>'
 				: '<span class="servantly-single__tag">' . $speaker . '</span>';
 		}
 
@@ -435,36 +478,112 @@ class SERVANTLY_SI_Template {
 			}
 		}
 
+		$tags_html = '';
 		if ( ! empty( $tags ) ) {
-			$after .= '<div class="servantly-single__tags">'
+			$tags_html = '<div class="servantly-single__tags">'
 				. '<span class="servantly-single__tags-label">' . esc_html__( 'Tags:', 'servantly-sermon-importer' ) . '</span>'
 				. implode( '', $tags )
 				. '</div>';
 		}
 
 		// Sermon description (editable note / summary below the video).
-		// Stored via wp_kses_post so HTML is allowed; plain-text entries get
-		// newlines converted to <br> tags for readable output.
+		// Stored via wp_kses_post so HTML is allowed. Only plain-text entries get
+		// newlines converted to <br> tags: HTML descriptions usually have a newline
+		// after every tag, and converting those produces large vertical gaps.
 		$description = (string) get_post_meta( $post_id, 'sermon_description', true );
+		$desc_body   = '';
 		if ( '' !== $description ) {
-			$desc_style_raw = isset( $opts['description_style'] ) ? sanitize_key( $opts['description_style'] ) : 'article';
-			$desc_style     = in_array( $desc_style_raw, array( 'classic', 'article', 'summary', 'minimal', 'cards' ), true ) ? $desc_style_raw : 'article';
-			$desc_class     = 'servantly-single__description servantly-single__description--' . $desc_style;
-			$after         .= '<div class="' . esc_attr( $desc_class ) . '">'
-				. wp_kses_post( nl2br( $description ) )
+			$has_html  = trim( $description ) !== wp_strip_all_tags( $description );
+			$desc_body = $has_html ? $description : nl2br( $description );
+		}
+
+		// Showcase moves a structured "scripture references" section into the sidebar.
+		$refs_html = '';
+		if ( 'showcase' === $layout && '' !== $desc_body ) {
+			$split = $this->extract_refs_section( $desc_body );
+			if ( null !== $split ) {
+				$desc_body = $split['description'];
+				$refs_html = $split['refs'];
+			}
+		}
+
+		$description_html = '';
+		if ( '' !== $desc_body ) {
+			$desc_style_raw   = isset( $opts['description_style'] ) ? sanitize_key( $opts['description_style'] ) : 'article';
+			$desc_style       = in_array( $desc_style_raw, array( 'classic', 'article', 'summary', 'minimal', 'cards' ), true ) ? $desc_style_raw : 'article';
+			$desc_class       = 'servantly-single__description servantly-single__description--' . $desc_style;
+			$description_html = '<div class="' . esc_attr( $desc_class ) . '">'
+				. wp_kses_post( $desc_body )
 				. '</div>';
 		}
+
+		ob_start();
+		/**
+		 * Fires right after the sermon description on single sermon pages, in every layout.
+		 *
+		 * Echo any HTML to output it. Fires even when the sermon has no description.
+		 *
+		 * @since 2.2.0
+		 *
+		 * @param int $post_id Sermon post ID.
+		 */
+		do_action( 'servantly_si_single_after_description', $post_id );
+		$after_description = (string) ob_get_clean();
 
 		// Wrap everything in a full-width div with the background colour set as a
 		// PHP-rendered inline style. This div sits INSIDE .container-wrap and
 		// visually fills it completely — exactly what WPBakery full-width rows do.
 		// Because it is rendered server-side before Salient's JS runs, the theme
 		// can never override it, and no JavaScript counter-attack is needed.
-		$raw_bg       = isset( $opts['single_bg_color'] ) ? sanitize_hex_color( $opts['single_bg_color'] ) : '';
-		$bg           = $raw_bg ? $raw_bg : self::SERMON_BG;
-		$layout       = isset( $opts['single_sermon_layout'] ) ? sanitize_key( $opts['single_sermon_layout'] ) : 'classic';
-		$layout_class = in_array( $layout, array( 'classic', 'hero', 'minimal', 'sidebar' ), true ) ? ' servantly-single__bg-wrap--' . $layout : ' servantly-single__bg-wrap--classic';
-		$wrap_open    = '<div class="servantly-single__bg-wrap' . $layout_class . '" style="background-color:' . esc_attr( $bg ) . ';">';
+		$raw_bg     = isset( $opts['single_bg_color'] ) ? sanitize_hex_color( $opts['single_bg_color'] ) : '';
+		$bg         = $raw_bg ? $raw_bg : self::SERMON_BG;
+		$wrap_class = 'servantly-single__bg-wrap servantly-single__bg-wrap--' . $layout;
+		if ( in_array( $layout, array( 'editorial', 'showcase' ), true ) && self::custom_fonts_enabled( is_array( $opts ) ? $opts : array() ) ) {
+			$wrap_class .= ' servantly-single__bg-wrap--custom-fonts';
+		}
+		$wrap_open = '<div class="' . $wrap_class . '" style="background-color:' . esc_attr( $bg ) . ';">';
+
+		if ( 'editorial' === $layout ) {
+			return $wrap_open
+				. '<div class="servantly-single__content-inner">'
+				. '<header class="servantly-single__header">'
+				. $this->build_eyebrow( $scripture, $bible_url, $series, $series_url )
+				. '<h1 class="servantly-single__title">' . $title . '</h1>'
+				. $byline
+				. '</header>'
+				. $player
+				. $resources
+				. $content
+				. $description_html
+				. $after_description
+				. $tags_html
+				. '</div></div>';
+		}
+
+		if ( 'showcase' === $layout ) {
+			return $wrap_open . $this->build_showcase(
+				array(
+					'post_id'           => $post_id,
+					'title'             => $title,
+					'eyebrow'           => $this->build_eyebrow( $scripture, $bible_url, $series, $series_url ),
+					'byline'            => $byline,
+					'player'            => $player,
+					'resources'         => $resources,
+					'content'           => $content,
+					'description'       => $description_html,
+					'after_description' => $after_description,
+					'refs'              => $refs_html,
+					'tags'              => $tags,
+					'scripture'         => $scripture,
+					'bible_url'         => $bible_url,
+					'speaker'           => $speaker,
+					'speaker_url'       => $speaker_url,
+					'series'            => $series,
+					'series_url'        => $series_url,
+					'post_date'         => $post_date,
+				)
+			) . '</div>';
+		}
 
 		// Hero layout: prepend a full-bleed thumbnail header with gradient overlay.
 		if ( 'hero' === $layout ) {
@@ -473,24 +592,274 @@ class SERVANTLY_SI_Template {
 			$wrap_open    .= '<div class="servantly-single__hero-header"' . $bg_style . '>'
 				. '<div class="servantly-single__hero-overlay"></div>'
 				. '<div class="servantly-single__hero-header-inner">'
-				. '<h1 class="servantly-single__hero-title">' . esc_html( get_the_title( $post_id ) ) . '</h1>';
-			if ( $series && $series_term ) {
-				$series_url_h = get_term_link( $series_term, 'servantly_si_sermon_series' );
-				$wrap_open   .= '<p class="servantly-single__hero-series">';
-				if ( ! is_wp_error( $series_url_h ) ) {
-					$wrap_open .= '<a href="' . esc_url( $series_url_h ) . '">' . $series . '</a>';
-				} else {
-					$wrap_open .= $series;
-				}
-				$wrap_open .= '</p>';
+				. '<h1 class="servantly-single__hero-title">' . $title . '</h1>';
+			if ( $series ) {
+				$wrap_open .= '<p class="servantly-single__hero-series">'
+					. ( $series_url ? '<a href="' . esc_url( $series_url ) . '">' . $series . '</a>' : $series )
+					. '</p>';
 			}
 			$wrap_open .= '</div></div>';
 		}
 
-		$wrap_open .= '<div class="servantly-single__content-inner">';
-		$wrap_close = '</div></div>';
+		// ── Header meta block (before content) ───────────────────────────
+		$before = '<div class="servantly-single__meta">'
+			. '<h1 class="servantly-single__title">' . $title . '</h1>'
+			. $byline
+			. $series_line
+			. $scripture_line
+			. $player
+			. $resources
+			. '</div>';
 
-		return $wrap_open . $before . $content . $after . $wrap_close;
+		return $wrap_open
+			. '<div class="servantly-single__content-inner">'
+			. $before
+			. $content
+			. $tags_html
+			. $description_html
+			. $after_description
+			. '</div></div>';
+	}
+
+	/**
+	 * Build the inner markup of the Showcase layout (everything inside the bg-wrap).
+	 *
+	 * @param array<string, mixed> $p Pre-built, already-escaped page pieces from inject_sermon_meta().
+	 * @return string HTML.
+	 */
+	private function build_showcase( array $p ): string {
+		$post_id = (int) $p['post_id'];
+
+		$facts = '';
+		if ( '' !== $p['scripture'] ) {
+			$facts .= $this->build_fact(
+				__( 'Passage', 'servantly-sermon-importer' ),
+				$p['bible_url'] ? $this->bible_link( $p['scripture'], $p['bible_url'], '' ) : esc_html( $p['scripture'] )
+			);
+		}
+		if ( '' !== $p['speaker'] ) {
+			$facts .= $this->build_fact(
+				__( 'Speaker', 'servantly-sermon-importer' ),
+				$p['speaker_url'] ? '<a href="' . esc_url( $p['speaker_url'] ) . '">' . $p['speaker'] . '</a>' : $p['speaker']
+			);
+		}
+		if ( '' !== $p['series'] ) {
+			$facts .= $this->build_fact(
+				__( 'Series', 'servantly-sermon-importer' ),
+				$p['series_url'] ? '<a href="' . esc_url( $p['series_url'] ) . '">' . $p['series'] . '</a>' : $p['series']
+			);
+		}
+		if ( $p['post_date'] ) {
+			$facts .= $this->build_fact( __( 'Date', 'servantly-sermon-importer' ), esc_html( $p['post_date'] ) );
+		}
+
+		/**
+		 * Filters the heading of the "At a Glance" card in the Showcase layout.
+		 *
+		 * @since 2.2.0
+		 *
+		 * @param string $title   Heading text (unescaped).
+		 * @param int    $post_id Sermon post ID.
+		 */
+		$glance_title = (string) apply_filters( 'servantly_si_glance_title', __( 'At a Glance', 'servantly-sermon-importer' ), $post_id );
+
+		/**
+		 * Filters the heading of the "Topics" (tags) card in the Showcase layout.
+		 *
+		 * @since 2.2.0
+		 *
+		 * @param string $title   Heading text (unescaped).
+		 * @param int    $post_id Sermon post ID.
+		 */
+		$topics_title = (string) apply_filters( 'servantly_si_topics_title', __( 'Topics', 'servantly-sermon-importer' ), $post_id );
+
+		ob_start();
+		/**
+		 * Fires inside the Showcase layout's sidebar, after the scripture references card.
+		 *
+		 * Echo any HTML to output it. Wrap it in
+		 * <div class="servantly-single__card"> to match the other sidebar cards.
+		 *
+		 * @since 2.2.0
+		 *
+		 * @param int $post_id Sermon post ID.
+		 */
+		do_action( 'servantly_si_single_sidebar', $post_id );
+		$sidebar_extra = (string) ob_get_clean();
+
+		$html = '<header class="servantly-single__showcase-hero">'
+			. '<div class="servantly-single__showcase-hero-inner">'
+			. $p['eyebrow']
+			. '<h1 class="servantly-single__title">' . $p['title'] . '</h1>'
+			. $p['byline']
+			. '</div>'
+			. '</header>';
+
+		if ( '' !== $p['player'] ) {
+			$html .= '<div class="servantly-single__showcase-media">' . $p['player'] . '</div>';
+		}
+
+		$html .= '<div class="servantly-single__showcase-body">'
+			. '<aside class="servantly-single__glance" aria-label="' . esc_attr__( 'Sermon details', 'servantly-sermon-importer' ) . '">'
+			. '<h2 class="servantly-single__card-title">' . esc_html( $glance_title ) . '</h2>'
+			. ( '' !== $facts ? '<dl class="servantly-single__facts">' . $facts . '</dl>' : '' )
+			. $p['resources']
+			. '</aside>'
+			. '<div class="servantly-single__main">'
+			. $p['content']
+			. $p['description']
+			. $p['after_description']
+			. '</div>'
+			. '<aside class="servantly-single__sidebar">';
+
+		if ( '' !== $p['refs'] ) {
+			$html .= '<div class="servantly-single__card servantly-single__refs-card">' . wp_kses_post( $p['refs'] ) . '</div>';
+		}
+
+		$html .= $sidebar_extra;
+
+		if ( ! empty( $p['tags'] ) ) {
+			$html .= '<div class="servantly-single__card servantly-single__tags-card">'
+				. '<h2 class="servantly-single__card-title">' . esc_html( $topics_title ) . '</h2>'
+				. '<div class="servantly-single__tags">' . implode( '', $p['tags'] ) . '</div>'
+				. '</div>';
+		}
+
+		return $html . '</aside></div>';
+	}
+
+	/**
+	 * One row of the Showcase "At a Glance" definition list.
+	 *
+	 * @param string $label      Row label (unescaped).
+	 * @param string $value_html Row value (already-escaped HTML).
+	 * @return string HTML.
+	 */
+	private function build_fact( string $label, string $value_html ): string {
+		return '<div class="servantly-single__fact"><dt>' . esc_html( $label ) . '</dt><dd>' . $value_html . '</dd></div>';
+	}
+
+	/**
+	 * Scripture / series line shown above the title in the Editorial and Showcase layouts.
+	 *
+	 * @param string $scripture  Sanitized scripture reference.
+	 * @param string $bible_url  Bible.com URL, or '' when links are off or the book is unknown.
+	 * @param string $series     Escaped series name.
+	 * @param string $series_url Series archive URL, or ''.
+	 * @return string HTML, or '' when there is neither scripture nor series.
+	 */
+	private function build_eyebrow( string $scripture, string $bible_url, string $series, string $series_url ): string {
+		if ( '' === $scripture && '' === $series ) {
+			return '';
+		}
+
+		$html = '<p class="servantly-single__eyebrow">';
+
+		if ( '' !== $scripture ) {
+			$html .= $bible_url
+				? '<a class="servantly-single__eyebrow-scripture" href="' . esc_url( $bible_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $scripture ) . '</a>'
+				: '<span class="servantly-single__eyebrow-scripture">' . esc_html( $scripture ) . '</span>';
+		}
+
+		if ( '' !== $series ) {
+			if ( '' !== $scripture ) {
+				$html .= '<span class="servantly-single__eyebrow-sep" aria-hidden="true">&middot;</span>';
+			}
+			$html .= $series_url
+				? '<a class="servantly-single__eyebrow-series" href="' . esc_url( $series_url ) . '">' . $series . '</a>'
+				: '<span class="servantly-single__eyebrow-series">' . $series . '</span>';
+		}
+
+		return $html . '</p>';
+	}
+
+	/**
+	 * External Bible.com link for a scripture reference.
+	 *
+	 * @param string $scripture Sanitized scripture reference.
+	 * @param string $bible_url Bible.com URL.
+	 * @param string $css_class Optional class attribute value.
+	 * @return string HTML.
+	 */
+	private function bible_link( string $scripture, string $bible_url, string $css_class ): string {
+		return '<a href="' . esc_url( $bible_url ) . '" target="_blank" rel="noopener noreferrer"'
+			. ( '' !== $css_class ? ' class="' . esc_attr( $css_class ) . '"' : '' )
+			. '>' . esc_html( $scripture ) . '</a>';
+	}
+
+	/**
+	 * Archive URL for a sermon taxonomy term.
+	 *
+	 * @param WP_Term|null $term     Term, or null when the sermon has none.
+	 * @param string       $taxonomy Taxonomy slug.
+	 * @return string URL, or '' when there is no term or no link.
+	 */
+	private function term_url( ?WP_Term $term, string $taxonomy ): string {
+		if ( ! $term ) {
+			return '';
+		}
+		$url = get_term_link( $term, $taxonomy );
+		return is_wp_error( $url ) ? '' : $url;
+	}
+
+	/**
+	 * Split a structured "scripture references" section out of a description.
+	 *
+	 * Looks for the first element whose class list contains servantly-desc__sec--refs
+	 * or ccla-sec--refs. Returns null (meaning: leave the description untouched) when
+	 * there is no such section, DOM support is missing, or the HTML cannot be parsed.
+	 *
+	 * @param string $html Description HTML.
+	 * @return array{description: string, refs: string}|null
+	 */
+	private function extract_refs_section( string $html ): ?array {
+		if ( ! class_exists( 'DOMDocument' ) ) {
+			return null;
+		}
+		if ( false === strpos( $html, 'servantly-desc__sec--refs' ) && false === strpos( $html, 'ccla-sec--refs' ) ) {
+			return null;
+		}
+
+		// The wrapper div gives the fragment a single root: with LIBXML_HTML_NOIMPLIED,
+		// libxml nests sibling top-level elements inside the first one otherwise.
+		$root_id  = 'servantly-si-desc-root';
+		$doc      = new DOMDocument();
+		$previous = libxml_use_internal_errors( true );
+		$loaded   = $doc->loadHTML(
+			'<?xml encoding="utf-8" ?><div id="' . $root_id . '">' . $html . '</div>',
+			LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+		);
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+
+		if ( ! $loaded ) {
+			return null;
+		}
+
+		$xpath = new DOMXPath( $doc );
+		$roots = $xpath->query( '//div[@id="' . $root_id . '"]' );
+		$found = $xpath->query(
+			'//*[contains(concat(" ", normalize-space(@class), " "), " servantly-desc__sec--refs ")'
+			. ' or contains(concat(" ", normalize-space(@class), " "), " ccla-sec--refs ")]'
+		);
+		if ( ! $roots || 1 !== $roots->length || ! $found || 0 === $found->length ) {
+			return null;
+		}
+
+		$root    = $roots->item( 0 );
+		$section = $found->item( 0 );
+		$refs    = (string) $doc->saveHTML( $section );
+		$section->parentNode->removeChild( $section ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+
+		$description = '';
+		foreach ( $root->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			$description .= (string) $doc->saveHTML( $child );
+		}
+
+		return array(
+			'description' => $description,
+			'refs'        => $refs,
+		);
 	}
 
 	// -------------------------------------------------------------------------

@@ -25,6 +25,9 @@ function servantly_si_render_design_tab( SERVANTLY_SI_Admin $admin ): void {
 	$token_groups   = SERVANTLY_SI_Palettes::get_token_groups();
 
 	$single_layout  = $opts['single_sermon_layout'] ?? 'classic';
+	$custom_fonts   = '1' === (string) ( $opts['single_custom_fonts'] ?? '0' );
+	$font_heading   = (string) ( $opts['single_font_heading'] ?? '' );
+	$font_body      = (string) ( $opts['single_font_body'] ?? '' );
 	$hero_layout    = $opts['hero_shortcode_layout'] ?? 'classic';
 	$archive_layout = $opts['archive_layout'] ?? 'grid';
 	$desc_style     = $opts['description_style'] ?? 'article';
@@ -271,25 +274,35 @@ function servantly_si_render_design_tab( SERVANTLY_SI_Admin $admin ): void {
 	<div class="servantly-layout-grid" data-field="single_sermon_layout">
 		<?php
 		$single_layouts = array(
-			'classic' => array(
+			'classic'   => array(
 				'name'    => __( 'Classic', 'servantly-sermon-importer' ),
 				'desc'    => __( 'Centered content column with tinted page background. Clean and versatile.', 'servantly-sermon-importer' ),
 				'preview' => '🏛️',
 			),
-			'hero'    => array(
+			'hero'      => array(
 				'name'    => __( 'Hero', 'servantly-sermon-importer' ),
 				'desc'    => __( 'Full-bleed thumbnail header with overlaid title, then content below.', 'servantly-sermon-importer' ),
 				'preview' => '🖼️',
 			),
-			'minimal' => array(
+			'minimal'   => array(
 				'name'    => __( 'Minimal', 'servantly-sermon-importer' ),
 				'desc'    => __( 'White card centered on a light background. Stripe-style clean aesthetic.', 'servantly-sermon-importer' ),
 				'preview' => '◻️',
 			),
-			'sidebar' => array(
+			'sidebar'   => array(
 				'name'    => __( 'Sidebar', 'servantly-sermon-importer' ),
 				'desc'    => __( 'Two-column: video on the left, meta and description on the right.', 'servantly-sermon-importer' ),
 				'preview' => '⬛',
+			),
+			'editorial' => array(
+				'name'    => __( 'Editorial', 'servantly-sermon-importer' ),
+				'desc'    => __( 'Clean single column. Large title, video, buttons, then the description as readable sections. Tags at the bottom.', 'servantly-sermon-importer' ),
+				'preview' => '📖',
+			),
+			'showcase'  => array(
+				'name'    => __( 'Showcase', 'servantly-sermon-importer' ),
+				'desc'    => __( 'Bold header band in your accent color, the video overlapping it, and a two-column layout with an "At a Glance" sidebar. Stacks on phones.', 'servantly-sermon-importer' ),
+				'preview' => '🎞️',
 			),
 		);
 		foreach ( $single_layouts as $slug => $info ) :
@@ -305,6 +318,33 @@ function servantly_si_render_design_tab( SERVANTLY_SI_Admin $admin ): void {
 		</label>
 		<?php endforeach; ?>
 	</div>
+
+	<h4 style="margin:0 0 6px;"><?php esc_html_e( 'Fonts (Editorial and Showcase)', 'servantly-sermon-importer' ); ?></h4>
+	<p class="description" style="margin-bottom:10px;"><?php esc_html_e( 'By default these layouts use your theme\'s fonts: titles and section headings use the theme\'s heading font, everything else uses its body font.', 'servantly-sermon-importer' ); ?></p>
+	<label style="display:block;margin:0 0 12px;">
+		<input type="checkbox" name="servantly_si_options[single_custom_fonts]" value="1" <?php checked( $custom_fonts ); ?>>
+		<?php esc_html_e( 'Use custom fonts instead of the theme\'s fonts', 'servantly-sermon-importer' ); ?>
+	</label>
+	<table class="form-table" role="presentation" style="margin:0 0 8px;">
+		<tr>
+			<th scope="row"><label for="servantly-font-heading"><?php esc_html_e( 'Heading font', 'servantly-sermon-importer' ); ?></label></th>
+			<td><input type="text" class="regular-text" id="servantly-font-heading" name="servantly_si_options[single_font_heading]" value="<?php echo esc_attr( $font_heading ); ?>" placeholder="&quot;Playfair Display&quot;, Georgia, serif"></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="servantly-font-body"><?php esc_html_e( 'Body font', 'servantly-sermon-importer' ); ?></label></th>
+			<td><input type="text" class="regular-text" id="servantly-font-body" name="servantly_si_options[single_font_body]" value="<?php echo esc_attr( $font_body ); ?>" placeholder="Inter, Arial, sans-serif"></td>
+		</tr>
+	</table>
+	<p class="description" style="margin-bottom:32px;">
+		<?php
+		printf(
+			/* translators: 1: --servantly-font-heading, 2: --servantly-font-body */
+			esc_html__( 'Applies only when the box above is checked. Enter a CSS font stack; the font must already be loaded by your theme or another plugin. Leave a field blank to set %1$s or %2$s in your own CSS instead.', 'servantly-sermon-importer' ),
+			'<code>--servantly-font-heading</code>',
+			'<code>--servantly-font-body</code>'
+		);
+		?>
+	</p>
 
 	<h3><?php esc_html_e( 'Homepage Hero Shortcode', 'servantly-sermon-importer' ); ?></h3>
 	<p class="description"><?php esc_html_e( 'Controls the [servantly_latest_sermon] hero block on your homepage.', 'servantly-sermon-importer' ); ?></p>
@@ -571,6 +611,46 @@ function servantly_si_render_design_tab( SERVANTLY_SI_Admin $admin ): void {
 
 			<p style="margin:14px 0 0;color:#666;font-size:.82rem;">
 				<?php esc_html_e( 'Tip: All ccla-* classes are supported as backward-compatible aliases — existing descriptions do not need to be rewritten.', 'servantly-sermon-importer' ); ?>
+			</p>
+
+			<h4 style="margin:24px 0 8px;font-size:.95rem;"><?php esc_html_e( 'Structured descriptions (optional)', 'servantly-sermon-importer' ); ?></h4>
+			<p style="margin:0 0 10px;">
+				<?php esc_html_e( 'Any description works in every layout, including plain text. Descriptions marked up with the section classes below get enhanced styling in the Editorial and Showcase layouts: large section headings, a lead paragraph, a takeaways card, numbered theme cards and a scripture references list. In the Showcase layout, the scripture references section is moved out of the description into the sidebar.', 'servantly-sermon-importer' ); ?>
+			</p>
+			<p style="margin:0 0 10px;">
+				<?php esc_html_e( 'Write the description on a single line, with no line breaks between tags. Line breaks in plain-text descriptions still become <br> tags; in HTML descriptions they are left alone.', 'servantly-sermon-importer' ); ?>
+			</p>
+			<textarea
+				readonly
+				rows="8"
+				style="width:100%;font-family:monospace;font-size:.78rem;padding:12px;border:1px solid #ddd;border-radius:6px;background:#f8f8f8;resize:vertical;color:#333;"
+			><div class="servantly-desc__summary"><section class="servantly-desc__sec servantly-desc__sec--summary"><h2 class="servantly-desc__section-label">Summary</h2><p class="servantly-desc__lead">…</p></section><section class="servantly-desc__sec servantly-desc__sec--takeaways"><h2 class="servantly-desc__section-label">Key Takeaways</h2><ul class="servantly-desc__takeaways"><li class="servantly-desc__takeaway"><span class="servantly-desc__check" aria-hidden="true">&#10003;</span><span>…</span></li></ul></section><section class="servantly-desc__sec servantly-desc__sec--themes"><h2 class="servantly-desc__section-label">Main Themes</h2><ol class="servantly-desc__themes"><li><h3 class="servantly-desc__theme-title">…</h3><p class="servantly-desc__theme-text">…</p></li></ol></section><section class="servantly-desc__sec servantly-desc__sec--refs"><h2 class="servantly-desc__section-label">Scripture References</h2><ul class="servantly-desc__refs"><li class="servantly-desc__ref"><span class="servantly-desc__ref-verse">John 3:16</span><span class="servantly-desc__ref-note">…</span></li></ul></section></div></textarea>
+
+			<table style="width:100%;border-collapse:collapse;font-size:.82rem;margin-top:12px;">
+				<tr style="border-bottom:1px solid #e0e0e0;">
+					<td style="padding:6px 10px 6px 0;font-family:monospace;white-space:nowrap;color:#2271b1;">section.servantly-desc__sec</td>
+					<td style="padding:6px 0;"><?php esc_html_e( 'One section of the description, with an h2.servantly-desc__section-label heading. Add a modifier: --summary, --takeaways, --themes or --refs.', 'servantly-sermon-importer' ); ?></td>
+				</tr>
+				<tr style="border-bottom:1px solid #e0e0e0;">
+					<td style="padding:6px 10px 6px 0;font-family:monospace;white-space:nowrap;color:#2271b1;">.servantly-desc__lead</td>
+					<td style="padding:6px 0;"><?php esc_html_e( 'Larger opening paragraph.', 'servantly-sermon-importer' ); ?></td>
+				</tr>
+				<tr style="border-bottom:1px solid #e0e0e0;">
+					<td style="padding:6px 10px 6px 0;font-family:monospace;white-space:nowrap;color:#2271b1;">ul.servantly-desc__takeaways</td>
+					<td style="padding:6px 0;"><?php esc_html_e( 'Takeaways as list items (li.servantly-desc__takeaway) with a .servantly-desc__check icon.', 'servantly-sermon-importer' ); ?></td>
+				</tr>
+				<tr style="border-bottom:1px solid #e0e0e0;">
+					<td style="padding:6px 10px 6px 0;font-family:monospace;white-space:nowrap;color:#2271b1;">ol.servantly-desc__themes</td>
+					<td style="padding:6px 0;"><?php esc_html_e( 'Numbered theme cards. Each li holds an h3.servantly-desc__theme-title and a p.servantly-desc__theme-text.', 'servantly-sermon-importer' ); ?></td>
+				</tr>
+				<tr>
+					<td style="padding:6px 10px 6px 0;font-family:monospace;white-space:nowrap;color:#2271b1;">ul.servantly-desc__refs</td>
+					<td style="padding:6px 0;"><?php esc_html_e( 'Scripture references. Each li.servantly-desc__ref holds a .servantly-desc__ref-verse and a .servantly-desc__ref-note.', 'servantly-sermon-importer' ); ?></td>
+				</tr>
+			</table>
+
+			<p style="margin:14px 0 0;color:#666;font-size:.82rem;">
+				<?php esc_html_e( 'The ccla-* equivalents (ccla-sec, ccla-sec--refs, ccla-lead, ccla-takeaways, ccla-themes, ccla-theme-title, ccla-refs, ccla-ref, …) are accepted as backward-compatible aliases.', 'servantly-sermon-importer' ); ?>
 			</p>
 		</div>
 	</details>

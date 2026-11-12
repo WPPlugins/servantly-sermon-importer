@@ -433,6 +433,9 @@ class SERVANTLY_SI_Admin {
 			'resource_btn_custom_bg'            => $existing['resource_btn_custom_bg'] ?? '#1a2744',
 			'resource_btn_custom_text'          => $existing['resource_btn_custom_text'] ?? '#ffffff',
 			'single_sermon_layout'              => $existing['single_sermon_layout'] ?? 'classic',
+			'single_custom_fonts'               => $existing['single_custom_fonts'] ?? '0',
+			'single_font_heading'               => $existing['single_font_heading'] ?? '',
+			'single_font_body'                  => $existing['single_font_body'] ?? '',
 			'hero_shortcode_layout'             => $existing['hero_shortcode_layout'] ?? 'classic',
 			'archive_layout'                    => $existing['archive_layout'] ?? 'grid',
 			'description_style'                 => $existing['description_style'] ?? 'article',
@@ -562,8 +565,15 @@ class SERVANTLY_SI_Admin {
 			// Layout settings.
 			if ( isset( $input['single_sermon_layout'] ) ) {
 				$l = sanitize_key( (string) $input['single_sermon_layout'] );
-				if ( in_array( $l, array( 'classic', 'hero', 'minimal', 'sidebar' ), true ) ) {
+				if ( in_array( $l, SERVANTLY_SI_Template::SINGLE_LAYOUTS, true ) ) {
 					$safe['single_sermon_layout'] = $l;
+				}
+			}
+			// An unchecked checkbox is not submitted, so absence on a Design tab save means "off".
+			$safe['single_custom_fonts'] = isset( $input['single_custom_fonts'] ) && '1' === (string) $input['single_custom_fonts'] ? '1' : '0';
+			foreach ( array( 'single_font_heading', 'single_font_body' ) as $font_key ) {
+				if ( isset( $input[ $font_key ] ) ) {
+					$safe[ $font_key ] = SERVANTLY_SI_Template::sanitize_font_stack( $input[ $font_key ] );
 				}
 			}
 			if ( isset( $input['hero_shortcode_layout'] ) ) {
@@ -809,6 +819,9 @@ class SERVANTLY_SI_Admin {
 				'resource_btn_custom_bg'            => '#1a2744',
 				'resource_btn_custom_text'          => '#ffffff',
 				'single_sermon_layout'              => 'classic',
+				'single_custom_fonts'               => '0',
+				'single_font_heading'               => '',
+				'single_font_body'                  => '',
 				'hero_shortcode_layout'             => 'classic',
 				'archive_layout'                    => 'grid',
 				'description_style'                 => 'article',
@@ -1928,6 +1941,9 @@ class SERVANTLY_SI_Admin {
 		$front_end_keys = array(
 			'description_style',
 			'single_sermon_layout',
+			'single_custom_fonts',
+			'single_font_heading',
+			'single_font_body',
 			'hero_shortcode_layout',
 			'archive_layout',
 			'scripture_link_enabled',
