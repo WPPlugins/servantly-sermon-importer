@@ -3024,3 +3024,9 @@ body.servantly-printing .servantly-res-drawer.is-printing {
    Archive card thumbnails show only once fully loaded — v2.3.6
    ============================================================================= */
 .servantly-card__thumb-img.is-loading { opacity: 0; }
+
+/* =============================================================================
+   Load More hides once every sermon is shown — v2.3.7
+   .servantly-btn sets display, which otherwise overrides the hidden attribute.
+   ============================================================================= */
+#servantly-load-more[hidden] { display: none !important; }

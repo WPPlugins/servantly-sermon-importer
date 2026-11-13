@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.3.6
+Stable tag: 2.3.7
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -370,6 +370,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.3.7 =
+* Fix: The sermon archive's "Load More Sermons" button now disappears once every sermon has been loaded, instead of staying visible with nothing left to load.
+
 = 2.3.6 =
 * Fix: Sermons hidden in Manage Sermons no longer appear in the sermon archive page's hero or its "Most Recent Sermons" strip.
 * Improvement: Sermon archive cards load YouTube's 640px thumbnail instead of the full 1280px one, which cuts thumbnail data on the page by more than half. Each card's image now appears only once it has fully loaded, so a slow connection never shows half-drawn pictures. If YouTube has no thumbnail for a video, the card shows its plain background instead of YouTube's grey placeholder.
@@ -491,6 +494,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.3.7 =
+The sermon archive's "Load More Sermons" button now hides once every sermon has been loaded.
 
 = 2.3.6 =
 Hidden sermons no longer show in the sermon archive's hero or "Most Recent Sermons" strip, and archive thumbnails load faster without appearing half-drawn.
