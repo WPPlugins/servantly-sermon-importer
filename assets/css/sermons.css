@@ -3019,3 +3019,8 @@ body.servantly-printing .servantly-res-drawer.is-printing {
 /* Spacing tweaks so the nav sits nicely in each header */
 .servantly-single__bg-wrap--hero .servantly-single__nav,
 .servantly-single__bg-wrap--showcase .servantly-single__nav { margin-bottom: 22px !important; }
+
+/* =============================================================================
+   Archive card thumbnails show only once fully loaded — v2.3.6
+   ============================================================================= */
+.servantly-card__thumb-img.is-loading { opacity: 0; }

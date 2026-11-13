@@ -7,7 +7,7 @@
  * Plugin Name:       Servantly Sermon Archive with YouTube Import and Live Detection
  * Plugin URI:        https://servantly.org
  * Description:       Pulls videos from the YouTube channel you connect (any church or ministry) and imports them as standard WordPress posts in the Sermons category, with custom taxonomies compatible with Search & Filter.
- * Version:           2.3.5
+ * Version:           2.3.6
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            WhoKnew.io
@@ -35,7 +35,7 @@ if ( ! is_ssl() && 'https' === $servantly_si_forwarded_proto ) {
 }
 unset( $servantly_si_forwarded_proto );
 
-define( 'SERVANTLY_SI_VERSION', '2.3.5' );
+define( 'SERVANTLY_SI_VERSION', '2.3.6' );
 define( 'SERVANTLY_SI_FILE', __FILE__ );
 define( 'SERVANTLY_SI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SERVANTLY_SI_URL', plugin_dir_url( __FILE__ ) );
@@ -338,6 +338,20 @@ function servantly_si_merge_vertical_meta_query( array $args ): array {
 	// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 
 	return $args;
+}
+
+/**
+ * The 640px version of a full-size YouTube thumbnail, for small cards.
+ *
+ * YouTube always has the 640px "sddefault" image when it has "maxresdefault",
+ * so only that swap is made. It is letterboxed to 4:3, so use it only in
+ * 16:9 boxes that crop to cover. Any other URL is returned unchanged.
+ *
+ * @param string $url Stored sermon thumbnail URL.
+ * @return string
+ */
+function servantly_si_card_thumbnail( string $url ): string {
+	return (string) preg_replace( '#^(https://i\.ytimg\.com/vi(?:_webp)?/[A-Za-z0-9_-]+/)maxresdefault(_live)?\.(jpg|webp)#', '$1sddefault$2.$3', $url );
 }
 
 /**

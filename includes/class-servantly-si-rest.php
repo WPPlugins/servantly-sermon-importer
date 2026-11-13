@@ -278,17 +278,18 @@ class SERVANTLY_SI_REST {
 		$series  = ! is_wp_error( $series_terms ) && ! empty( $series_terms ) ? $series_terms[0] : '';
 
 		return array(
-			'id'          => $post->ID,
-			'title'       => html_entity_decode( get_the_title( $post ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
-			'permalink'   => get_permalink( $post ),
-			'thumbnail'   => esc_url( $thumbnail ),
-			'scripture'   => sanitize_text_field( $scripture ),
-			'speaker'     => sanitize_text_field( $speaker ),
-			'book'        => sanitize_text_field( $book ),
-			'series'      => sanitize_text_field( $series ),
-			'youtube_url' => esc_url( $youtube_url ),
-			'date'        => get_the_date( 'm/d/Y', $post ),
-			'year'        => (int) get_the_date( 'Y', $post ),
+			'id'             => $post->ID,
+			'title'          => html_entity_decode( get_the_title( $post ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+			'permalink'      => get_permalink( $post ),
+			'thumbnail'      => esc_url( $thumbnail ),
+			'thumbnail_card' => esc_url( servantly_si_card_thumbnail( $thumbnail ) ),
+			'scripture'      => sanitize_text_field( $scripture ),
+			'speaker'        => sanitize_text_field( $speaker ),
+			'book'           => sanitize_text_field( $book ),
+			'series'         => sanitize_text_field( $series ),
+			'youtube_url'    => esc_url( $youtube_url ),
+			'date'           => get_the_date( 'm/d/Y', $post ),
+			'year'           => (int) get_the_date( 'Y', $post ),
 		);
 	}
 

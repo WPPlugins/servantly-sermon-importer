@@ -31,6 +31,10 @@
 
 	if ( ! grid ) return;
 
+	const archivePage = grid.closest( '.servantly-sermons-page' );
+	const listLayout  = !! ( archivePage && archivePage.classList.contains( 'servantly-sermons-page--list' ) );
+	const magazine    = !! ( archivePage && archivePage.classList.contains( 'servantly-sermons-page--magazine' ) );
+
 	/* ── Return visits ───────────────────────────────────────────────────────
 	 * The list is built with JavaScript, so when a visitor goes back to this
 	 * page and the browser reloads it, the filters, "load more" pages and
@@ -148,8 +152,8 @@
 		activeParams = buildParams();
 
 		const cards = document.createDocumentFragment();
-		shownSermons.forEach( function ( sermon ) {
-			cards.appendChild( buildCard( sermon ) );
+		shownSermons.forEach( function ( sermon, i ) {
+			cards.appendChild( buildCard( sermon, 0 === i ) );
 		} );
 		grid.innerHTML = '';
 		grid.appendChild( cards );
@@ -323,8 +327,8 @@
 				}
 				loadMore.hidden = true;
 			} else {
-				data.sermons.forEach( function ( sermon ) {
-					grid.appendChild( buildCard( sermon ) );
+				data.sermons.forEach( function ( sermon, i ) {
+					grid.appendChild( buildCard( sermon, reset && 0 === i ) );
 				} );
 				shownSermons = shownSermons.concat( data.sermons );
 
@@ -355,13 +359,18 @@
 	}
 
 	/* ── Build a sermon card DOM node ───────────────────────────────────── */
-	function buildCard( sermon ) {
+	function buildCard( sermon, isFirst ) {
 		const a = document.createElement( 'a' );
 		a.className   = 'servantly-card';
 		a.href        = sermon.permalink;
 
-		const thumbImg = sermon.thumbnail
-			? '<img src="' + escAttr( sermon.thumbnail ) + '" alt="" loading="lazy" decoding="async" class="servantly-card__thumb-img">'
+		// The 640px image is letterboxed to 4:3, so it is only used where the thumbnail box is 16:9.
+		// The large first card of the magazine layout keeps the full-size image.
+		const useCardSize = sermon.thumbnail_card && ! listLayout && ! ( magazine && isFirst );
+		const thumbSrc    = useCardSize ? sermon.thumbnail_card : sermon.thumbnail;
+
+		const thumbImg = thumbSrc
+			? '<img src="' + escAttr( thumbSrc ) + '" data-full="' + escAttr( sermon.thumbnail ) + '" alt="" loading="lazy" decoding="async" class="servantly-card__thumb-img is-loading">'
 			: '';
 
 		a.innerHTML = [
@@ -386,7 +395,39 @@
 			'</div>',
 		].join( '' );
 
+		const img = a.querySelector( '.servantly-card__thumb-img' );
+		if ( img ) {
+			watchThumb( img );
+		}
+
 		return a;
+	}
+
+	/* ── Thumbnails ─────────────────────────────────────────────────────────
+	 * Each image stays hidden over the card's plain background until it has
+	 * fully loaded, so a slow connection never shows a half-drawn picture.
+	 * There is no fade: browsers pause transitions in hidden tabs.
+	 * If YouTube has no image at that size (it answers with a 120×90 grey
+	 * placeholder), the full-size image is tried once, then the card keeps
+	 * its plain background. */
+	function watchThumb( img ) {
+		function fallBack() {
+			const full = img.getAttribute( 'data-full' );
+			if ( ! img.hasAttribute( 'data-retried' ) && full && full !== img.getAttribute( 'src' ) ) {
+				img.setAttribute( 'data-retried', '1' );
+				img.src = full;
+				return;
+			}
+			img.remove();
+		}
+		img.addEventListener( 'load', function () {
+			if ( img.naturalWidth <= 120 && /(maxres|sd|hq|mq)default/.test( img.currentSrc || img.src ) ) {
+				fallBack();
+				return;
+			}
+			img.classList.remove( 'is-loading' );
+		} );
+		img.addEventListener( 'error', fallBack );
 	}
 
 	/* ── Helpers ────────────────────────────────────────────────────────── */

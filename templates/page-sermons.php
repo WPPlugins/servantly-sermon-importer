@@ -50,6 +50,14 @@ function servantly_si_render_page_sermons_template(): void {
 				'category_name'  => 'sermons',
 				'orderby'        => 'date',
 				'order'          => 'DESC',
+				// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query'     => array(
+					array(
+						'key'     => '_sermon_hidden',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+				// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 			)
 		)
 	);
@@ -78,6 +86,14 @@ function servantly_si_render_page_sermons_template(): void {
 				'category_name'  => 'sermons',
 				'orderby'        => 'date',
 				'order'          => 'DESC',
+				// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query'     => array(
+					array(
+						'key'     => '_sermon_hidden',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+				// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 			)
 		)
 	);
@@ -134,7 +150,7 @@ function servantly_si_render_page_sermons_template(): void {
 			<div class="servantly-recent__track">
 				<?php
 				foreach ( $recent_query->posts as $recent_post ) {
-					$r_thumb     = esc_url( (string) get_post_meta( $recent_post->ID, 'sermon_thumbnail', true ) );
+					$r_thumb     = esc_url( servantly_si_card_thumbnail( (string) get_post_meta( $recent_post->ID, 'sermon_thumbnail', true ) ) );
 					$r_scripture = esc_html( (string) get_post_meta( $recent_post->ID, 'sermon_scripture', true ) );
 					$r_spk       = wp_get_post_terms( $recent_post->ID, 'servantly_si_sermon_speaker', array( 'fields' => 'names' ) );
 					$r_ser       = wp_get_post_terms( $recent_post->ID, 'servantly_si_sermon_series', array( 'fields' => 'names' ) );
