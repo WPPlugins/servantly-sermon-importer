@@ -242,6 +242,31 @@
 			} );
 		} );
 
+		// Back button / "Sermons" breadcrumb: when the visitor came straight from
+		// the sermons page, go back in history so their filters and scroll
+		// position survive. Otherwise follow the link, and ask the sermons page
+		// to restore its last state in this tab (sermons.js) if it has one.
+		document.querySelectorAll( '[data-servantly-back]' ).forEach( function ( link ) {
+			link.addEventListener( 'click', function ( e ) {
+				if ( e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ) { return; }
+				try {
+					var dest     = new URL( link.href, window.location.href );
+					var destPath = dest.pathname.replace( /\/+$/, '' );
+					if ( document.referrer && window.history.length >= 2 ) {
+						var ref = new URL( document.referrer );
+						if ( ref.origin === dest.origin && ref.pathname.replace( /\/+$/, '' ) === destPath && ref.search === dest.search ) {
+							e.preventDefault();
+							window.history.back();
+							return;
+						}
+					}
+					if ( dest.origin === window.location.origin ) {
+						window.sessionStorage.setItem( 'servantlySiArchiveRestore', destPath );
+					}
+				} catch ( err ) { /* fall through to the normal link */ }
+			} );
+		} );
+
 		// Escape key closes the active drawer.
 		document.addEventListener( 'keydown', function ( e ) {
 			if ( ( e.key === 'Escape' || e.key === 'Esc' ) && openDrawer ) {

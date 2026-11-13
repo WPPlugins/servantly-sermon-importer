@@ -78,6 +78,7 @@ class SERVANTLY_SI_Template {
 		add_filter( 'template_include', array( $this, 'load_template' ) );
 		add_action( 'template_redirect', array( $this, 'maybe_render_print_view' ), 5 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'wp_head', array( $this, 'print_breadcrumb_schema' ) );
 		add_filter( 'body_class', array( $this, 'add_sermon_body_class' ) );
 		// Priority 8 runs before do_blocks (priority 9), so we can strip raw
 		// paragraph block markup before WordPress ever renders it to HTML.
@@ -549,10 +550,14 @@ class SERVANTLY_SI_Template {
 		}
 		$wrap_open = '<div class="' . $wrap_class . '" style="background-color:' . esc_attr( $bg ) . ';">';
 
+		$nav_opts = is_array( $opts ) ? $opts : array();
+		$nav      = $this->build_nav( $post_id, $nav_opts, in_array( $layout, array( 'hero', 'showcase' ), true ) );
+
 		if ( 'editorial' === $layout ) {
 			return $wrap_open
 				. '<div class="servantly-single__content-inner">'
 				. '<header class="servantly-single__header">'
+				. $nav
 				. $this->build_eyebrow( $scripture, $bible_url, $series, $series_url )
 				. '<h1 class="servantly-single__title">' . $title . '</h1>'
 				. $byline
@@ -570,6 +575,7 @@ class SERVANTLY_SI_Template {
 			return $wrap_open . $this->build_showcase(
 				array(
 					'post_id'           => $post_id,
+					'nav'               => $nav,
 					'title'             => $title,
 					'eyebrow'           => $this->build_eyebrow( $scripture, $bible_url, $series, $series_url ),
 					'byline'            => $byline,
@@ -598,6 +604,7 @@ class SERVANTLY_SI_Template {
 			$wrap_open    .= '<div class="servantly-single__hero-header"' . $bg_style . '>'
 				. '<div class="servantly-single__hero-overlay"></div>'
 				. '<div class="servantly-single__hero-header-inner">'
+				. $nav
 				. '<h1 class="servantly-single__hero-title">' . $title . '</h1>';
 			if ( $series ) {
 				$wrap_open .= '<p class="servantly-single__hero-series">'
@@ -609,6 +616,7 @@ class SERVANTLY_SI_Template {
 
 		// ── Header meta block (before content) ───────────────────────────
 		$before = '<div class="servantly-single__meta">'
+			. ( 'hero' === $layout ? '' : $nav )
 			. '<h1 class="servantly-single__title">' . $title . '</h1>'
 			. $byline
 			. $series_line
@@ -695,6 +703,7 @@ class SERVANTLY_SI_Template {
 
 		$html = '<header class="servantly-single__showcase-hero">'
 			. '<div class="servantly-single__showcase-hero-inner">'
+			. $p['nav']
 			. $p['eyebrow']
 			. '<h1 class="servantly-single__title">' . $p['title'] . '</h1>'
 			. $p['byline']
@@ -743,6 +752,274 @@ class SERVANTLY_SI_Template {
 	 */
 	private function build_fact( string $label, string $value_html ): string {
 		return '<div class="servantly-single__fact"><dt>' . esc_html( $label ) . '</dt><dd>' . $value_html . '</dd></div>';
+	}
+
+	/**
+	 * Allowed values for the single_nav_style setting.
+	 */
+	public const NAV_STYLES = array( 'none', 'back', 'breadcrumb' );
+
+	/**
+	 * The "Page navigation" Design setting: none, back or breadcrumb.
+	 *
+	 * @param array $opts Plugin options.
+	 * @return string
+	 */
+	private static function nav_style( array $opts ): string {
+		$style = isset( $opts['single_nav_style'] ) ? sanitize_key( (string) $opts['single_nav_style'] ) : 'none';
+		return in_array( $style, self::NAV_STYLES, true ) ? $style : 'none';
+	}
+
+	/**
+	 * Where "Sermons" and the back button link to.
+	 *
+	 * The page chosen in Design settings, else the first published page using the
+	 * Sermon Archive template, else the "sermons" category archive.
+	 *
+	 * @param array $opts Plugin options.
+	 * @return array{url: string, title: string}
+	 */
+	public static function nav_archive_target( array $opts ): array {
+		static $cache = array();
+
+		$page_id = absint( $opts['single_nav_archive_page'] ?? 0 );
+		if ( isset( $cache[ $page_id ] ) ) {
+			return $cache[ $page_id ];
+		}
+
+		$target = 0;
+		if ( $page_id && 'page' === get_post_type( $page_id ) && 'publish' === get_post_status( $page_id ) ) {
+			$target = $page_id;
+		} else {
+			$found  = get_posts(
+				array(
+					'post_type'        => 'page',
+					'post_status'      => 'publish',
+					'numberposts'      => 1,
+					'fields'           => 'ids',
+					'orderby'          => array(
+						'menu_order' => 'ASC',
+						'ID'         => 'ASC',
+					),
+					'meta_key'         => '_wp_page_template', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One indexed lookup, cached per request.
+					'meta_value'       => self::TEMPLATE_FILE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- See above.
+					'no_found_rows'    => true,
+					'suppress_filters' => false,
+				)
+			);
+			$target = $found ? (int) $found[0] : 0;
+		}
+
+		if ( $target ) {
+			$result = array(
+				'url'   => (string) get_permalink( $target ),
+				'title' => wp_strip_all_tags( get_the_title( $target ) ),
+			);
+		} else {
+			$cat    = get_category_by_slug( 'sermons' );
+			$link   = $cat ? get_category_link( $cat ) : '';
+			$result = array(
+				'url'   => $link && ! is_wp_error( $link ) ? (string) $link : home_url( '/' ),
+				'title' => __( 'Sermons', 'servantly-sermon-importer' ),
+			);
+		}
+		if ( '' === trim( $result['title'] ) ) {
+			$result['title'] = __( 'Sermons', 'servantly-sermon-importer' );
+		}
+
+		$cache[ $page_id ] = $result;
+		return $result;
+	}
+
+	/**
+	 * The plugin's own breadcrumb trail for a sermon.
+	 *
+	 * @param int   $post_id Sermon post ID.
+	 * @param array $opts    Plugin options.
+	 * @return array<int, array{label: string, url: string, archive: bool}> Labels unescaped; '' url for the current page.
+	 */
+	private function nav_trail( int $post_id, array $opts ): array {
+		$items = array();
+
+		if ( '0' !== (string) ( $opts['single_nav_show_home'] ?? '1' ) ) {
+			$home    = trim( (string) ( $opts['single_nav_home_label'] ?? '' ) );
+			$items[] = array(
+				'label'   => '' !== $home ? $home : __( 'Home', 'servantly-sermon-importer' ),
+				'url'     => home_url( '/' ),
+				'archive' => false,
+			);
+		}
+
+		$archive = self::nav_archive_target( $opts );
+		$items[] = array(
+			'label'   => $archive['title'],
+			'url'     => $archive['url'],
+			'archive' => true,
+		);
+
+		foreach ( array( 'servantly_si_sermon_series', 'servantly_si_sermon_book' ) as $taxonomy ) {
+			$terms = wp_get_post_terms( $post_id, $taxonomy );
+			if ( is_wp_error( $terms ) || empty( $terms ) ) {
+				continue;
+			}
+			$url = $this->term_url( $terms[0], $taxonomy );
+			if ( '' !== $url ) {
+				$items[] = array(
+					'label'   => $terms[0]->name,
+					'url'     => $url,
+					'archive' => false,
+				);
+				break;
+			}
+		}
+
+		$items[] = array(
+			'label'   => wp_strip_all_tags( get_the_title( $post_id ) ),
+			'url'     => '',
+			'archive' => false,
+		);
+
+		return $items;
+	}
+
+	/**
+	 * Whether Yoast SEO or Rank Math is active (both output their own breadcrumb schema).
+	 *
+	 * @return bool
+	 */
+	private static function seo_plugin_active(): bool {
+		return defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || class_exists( 'RankMath' );
+	}
+
+	/**
+	 * Breadcrumb HTML from Yoast SEO or Rank Math when one of them has breadcrumbs switched on.
+	 *
+	 * @return string HTML, or '' to use the plugin's own trail.
+	 */
+	private static function seo_breadcrumbs_html(): string {
+		if ( function_exists( 'yoast_breadcrumb' ) ) {
+			$enabled = current_theme_supports( 'yoast-seo-breadcrumbs' );
+			if ( ! $enabled && class_exists( 'WPSEO_Options' ) && is_callable( array( 'WPSEO_Options', 'get' ) ) ) {
+				$enabled = (bool) WPSEO_Options::get( 'breadcrumbs-enable', false );
+			}
+			if ( $enabled ) {
+				$html = (string) yoast_breadcrumb( '', '', false );
+				if ( '' !== trim( $html ) ) {
+					return $html;
+				}
+			}
+		}
+
+		if ( function_exists( 'rank_math_get_breadcrumbs' ) ) {
+			$enabled = false;
+			if ( is_callable( array( '\RankMath\Helper', 'is_breadcrumbs_enabled' ) ) ) {
+				$enabled = (bool) \RankMath\Helper::is_breadcrumbs_enabled();
+			} else {
+				$general = get_option( 'rank-math-options-general', array() );
+				$enabled = is_array( $general ) && 'on' === ( $general['breadcrumbs'] ?? '' );
+			}
+			if ( $enabled ) {
+				$html = (string) rank_math_get_breadcrumbs();
+				if ( '' !== trim( $html ) ) {
+					return $html;
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Back button or breadcrumb shown above the title on single sermon pages.
+	 *
+	 * @param int   $post_id Sermon post ID.
+	 * @param array $opts    Plugin options.
+	 * @param bool  $on_dark Whether it sits on a dark header band (Hero, Showcase).
+	 * @return string HTML, or '' when the setting is None.
+	 */
+	private function build_nav( int $post_id, array $opts, bool $on_dark ): string {
+		$style = self::nav_style( $opts );
+		if ( 'none' === $style ) {
+			return '';
+		}
+
+		$tone = $on_dark ? 'servantly-single__nav--on-dark' : 'servantly-single__nav--on-light';
+		$vars = ' style="' . esc_attr( self::resource_btn_vars( $opts ) ) . '"';
+
+		if ( 'back' === $style ) {
+			$archive = self::nav_archive_target( $opts );
+			$label   = trim( (string) ( $opts['single_nav_back_label'] ?? '' ) );
+			$label   = '' !== $label ? $label : __( 'All Sermons', 'servantly-sermon-importer' );
+
+			return '<nav class="servantly-single__nav servantly-single__nav--back ' . $tone . '"' . $vars . ' aria-label="' . esc_attr__( 'Sermon navigation', 'servantly-sermon-importer' ) . '">'
+				. '<a class="servantly-single__back" href="' . esc_url( $archive['url'] ) . '" data-servantly-back>'
+				. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>'
+				. '<span>' . esc_html( $label ) . '</span>'
+				. '</a></nav>';
+		}
+
+		$open = '<nav class="servantly-single__nav servantly-single__nav--crumbs ' . $tone . '"' . $vars . ' aria-label="' . esc_attr__( 'Breadcrumb', 'servantly-sermon-importer' ) . '">';
+
+		$seo = self::seo_breadcrumbs_html();
+		if ( '' !== $seo ) {
+			return $open . wp_kses_post( $seo ) . '</nav>';
+		}
+
+		$list = '';
+		foreach ( $this->nav_trail( $post_id, $opts ) as $item ) {
+			if ( '' === $item['url'] ) {
+				$list .= '<li aria-current="page"><span>' . esc_html( $item['label'] ) . '</span></li>';
+			} elseif ( $item['archive'] ) {
+				$list .= '<li class="servantly-single__crumbs-archive"><a href="' . esc_url( $item['url'] ) . '" data-servantly-back>' . esc_html( $item['label'] ) . '</a></li>';
+			} else {
+				$list .= '<li><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a></li>';
+			}
+		}
+
+		return $open . '<ol class="servantly-single__crumbs">' . $list . '</ol></nav>';
+	}
+
+	/**
+	 * Print BreadcrumbList structured data for the breadcrumb trail.
+	 *
+	 * Skipped when Yoast SEO or Rank Math is active, since both output their own.
+	 *
+	 * @since 2.3.5
+	 */
+	public function print_breadcrumb_schema(): void {
+		if ( ! $this->is_single_sermon() ) {
+			return;
+		}
+		$opts = get_option( 'servantly_si_options', array() );
+		$opts = is_array( $opts ) ? $opts : array();
+		if ( 'breadcrumb' !== self::nav_style( $opts ) || self::seo_plugin_active() ) {
+			return;
+		}
+
+		$elements = array();
+		foreach ( $this->nav_trail( (int) get_queried_object_id(), $opts ) as $i => $item ) {
+			$entry = array(
+				'@type'    => 'ListItem',
+				'position' => $i + 1,
+				'name'     => html_entity_decode( $item['label'], ENT_QUOTES, 'UTF-8' ),
+			);
+			if ( '' !== $item['url'] ) {
+				$entry['item'] = esc_url_raw( $item['url'] );
+			}
+			$elements[] = $entry;
+		}
+
+		$json = wp_json_encode(
+			array(
+				'@context'        => 'https://schema.org',
+				'@type'           => 'BreadcrumbList',
+				'itemListElement' => $elements,
+			),
+			JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP
+		);
+		if ( $json ) {
+			echo '<script type="application/ld+json">' . $json . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with < > & hex-escaped.
+		}
 	}
 
 	/**
@@ -977,7 +1254,21 @@ class SERVANTLY_SI_Template {
 			return '';
 		}
 
-		// Resolve button colors from settings.
+		$html  = '<div class="servantly-single__resources" style="' . esc_attr( self::resource_btn_vars( $opts ) ) . '">';
+		$html .= $buttons;
+		$html .= '</div>';
+		$html .= $drawers;
+
+		return $html;
+	}
+
+	/**
+	 * CSS custom properties for the resource button colour chosen in Settings.
+	 *
+	 * @param array $opts Plugin options.
+	 * @return string Declarations for a style attribute (unescaped).
+	 */
+	private static function resource_btn_vars( array $opts ): string {
 		$style     = ! empty( $opts['resource_btn_style'] ) ? $opts['resource_btn_style'] : 'navy';
 		$style_map = array(
 			'navy'      => array(
@@ -1009,12 +1300,7 @@ class SERVANTLY_SI_Template {
 				. '--servantly-res-btn-hover:' . $colors['hover'] . ';';
 		}
 
-		$html  = '<div class="servantly-single__resources" style="' . esc_attr( $css_vars ) . '">';
-		$html .= $buttons;
-		$html .= '</div>';
-		$html .= $drawers;
-
-		return $html;
+		return $css_vars;
 	}
 
 	/**

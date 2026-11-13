@@ -441,6 +441,11 @@ class SERVANTLY_SI_Admin {
 			'single_custom_fonts'               => $existing['single_custom_fonts'] ?? '0',
 			'single_font_heading'               => $existing['single_font_heading'] ?? '',
 			'single_font_body'                  => $existing['single_font_body'] ?? '',
+			'single_nav_style'                  => $existing['single_nav_style'] ?? 'none',
+			'single_nav_back_label'             => $existing['single_nav_back_label'] ?? '',
+			'single_nav_home_label'             => $existing['single_nav_home_label'] ?? '',
+			'single_nav_show_home'              => $existing['single_nav_show_home'] ?? '1',
+			'single_nav_archive_page'           => absint( $existing['single_nav_archive_page'] ?? 0 ),
 			'hero_shortcode_layout'             => $existing['hero_shortcode_layout'] ?? 'classic',
 			'archive_layout'                    => $existing['archive_layout'] ?? 'grid',
 			'description_style'                 => $existing['description_style'] ?? 'article',
@@ -581,6 +586,20 @@ class SERVANTLY_SI_Admin {
 					$safe[ $font_key ] = SERVANTLY_SI_Template::sanitize_font_stack( $input[ $font_key ] );
 				}
 			}
+			if ( isset( $input['single_nav_style'] ) ) {
+				$nav                      = sanitize_key( (string) $input['single_nav_style'] );
+				$safe['single_nav_style'] = in_array( $nav, SERVANTLY_SI_Template::NAV_STYLES, true ) ? $nav : 'none';
+			}
+			foreach ( array( 'single_nav_back_label', 'single_nav_home_label' ) as $label_key ) {
+				if ( isset( $input[ $label_key ] ) ) {
+					$safe[ $label_key ] = trim( sanitize_text_field( (string) $input[ $label_key ] ) );
+				}
+			}
+			$safe['single_nav_show_home'] = isset( $input['single_nav_show_home'] ) && '1' === (string) $input['single_nav_show_home'] ? '1' : '0';
+			if ( isset( $input['single_nav_archive_page'] ) ) {
+				$page_id                         = absint( $input['single_nav_archive_page'] );
+				$safe['single_nav_archive_page'] = $page_id && 'page' === get_post_type( $page_id ) ? $page_id : 0;
+			}
 			if ( isset( $input['hero_shortcode_layout'] ) ) {
 				$l = sanitize_key( (string) $input['hero_shortcode_layout'] );
 				if ( in_array( $l, array( 'classic', 'split', 'cinematic', 'minimal' ), true ) ) {
@@ -623,7 +642,7 @@ class SERVANTLY_SI_Admin {
 			$safe['palette_custom'] = $merged;
 		}
 
-		$allowed_translations = array( '100', '114', '111', '59', '116', '1713', '1' );
+		$allowed_translations = array( '100', '3345', '114', '111', '59', '116', '1713', '1' );
 		if ( isset( $input['scripture_link_translation'] ) && in_array( sanitize_text_field( $input['scripture_link_translation'] ), $allowed_translations, true ) ) {
 			$safe['scripture_link_translation'] = sanitize_text_field( $input['scripture_link_translation'] );
 		}
@@ -838,6 +857,11 @@ class SERVANTLY_SI_Admin {
 				'single_custom_fonts'               => '0',
 				'single_font_heading'               => '',
 				'single_font_body'                  => '',
+				'single_nav_style'                  => 'none',
+				'single_nav_back_label'             => '',
+				'single_nav_home_label'             => '',
+				'single_nav_show_home'              => '1',
+				'single_nav_archive_page'           => 0,
 				'hero_shortcode_layout'             => 'classic',
 				'archive_layout'                    => 'grid',
 				'description_style'                 => 'article',
@@ -1969,6 +1993,11 @@ class SERVANTLY_SI_Admin {
 			'single_custom_fonts',
 			'single_font_heading',
 			'single_font_body',
+			'single_nav_style',
+			'single_nav_back_label',
+			'single_nav_home_label',
+			'single_nav_show_home',
+			'single_nav_archive_page',
 			'hero_shortcode_layout',
 			'archive_layout',
 			'scripture_link_enabled',
@@ -2205,6 +2234,7 @@ class SERVANTLY_SI_Admin {
 
 		$translations = array(
 			'100'  => __( 'New American Standard (NASB)', 'servantly-sermon-importer' ),
+			'3345' => __( 'Legacy Standard (LSB)', 'servantly-sermon-importer' ),
 			'114'  => __( 'New King James (NKJV)', 'servantly-sermon-importer' ),
 			'111'  => __( 'New International (NIV)', 'servantly-sermon-importer' ),
 			'59'   => __( 'English Standard (ESV)', 'servantly-sermon-importer' ),

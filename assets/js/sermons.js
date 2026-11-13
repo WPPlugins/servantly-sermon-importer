@@ -16,6 +16,8 @@
 	let totalPages   = 1;
 	let isLoading    = false;
 	let activeParams = {};
+	let shownSermons = [];
+	let filterData   = null;
 
 	/* ── DOM refs ────────────────────────────────────────────────────────── */
 	const selSpeaker = document.getElementById( 'servantly-filter-speaker' );
@@ -29,12 +31,173 @@
 
 	if ( ! grid ) return;
 
+	/* ── Return visits ───────────────────────────────────────────────────────
+	 * The list is built with JavaScript, so when a visitor goes back to this
+	 * page and the browser reloads it, the filters, "load more" pages and
+	 * scroll position would reset. The filters and the sermons already shown
+	 * are kept in sessionStorage (this tab only) and redrawn straight away on
+	 * a back/forward visit, or when a sermon page's back link asks for it, so
+	 * the page opens at the same spot instead of loading at the top and then
+	 * jumping. Fresh visits always start at the top. */
+	const PATH_KEY    = window.location.pathname.replace( /\/+$/, '' ) + window.location.search;
+	const STATE_KEY   = 'servantlySiArchive:' + PATH_KEY;
+	const RESTORE_KEY = 'servantlySiArchiveRestore';
+	const STATE_TTL   = 30 * 60 * 1000;
+	let lastCard      = null;
+
+	function filterValues() {
+		return {
+			speaker : selSpeaker ? selSpeaker.value : '',
+			book    : selBook    ? selBook.value    : '',
+			series  : selSeries  ? selSeries.value  : '',
+			year    : selYear    ? selYear.value    : '',
+			sort    : selSort    ? selSort.value    : '',
+		};
+	}
+
+	function saveState() {
+		const state = {
+			filters     : filterValues(),
+			filterData  : filterData,
+			sermons     : shownSermons,
+			currentPage : currentPage,
+			totalPages  : totalPages,
+			pages       : Math.max( 1, currentPage - 1 ),
+			scrollY     : window.scrollY,
+			href        : lastCard ? lastCard.href : '',
+			cardTop     : lastCard ? lastCard.top : null,
+			time        : Date.now(),
+		};
+		try {
+			window.sessionStorage.setItem( STATE_KEY, JSON.stringify( state ) );
+		} catch ( e ) {
+			// Storage full: keep the small version, which reloads the pages instead.
+			try {
+				state.sermons = null;
+				window.sessionStorage.setItem( STATE_KEY, JSON.stringify( state ) );
+			} catch ( e2 ) { /* storage unavailable */ }
+		}
+	}
+
+	function isReturnVisit() {
+		let back = false;
+		try {
+			const nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType( 'navigation' )[0] : null;
+			back = nav ? 'back_forward' === nav.type : !! ( performance.navigation && 2 === performance.navigation.type );
+		} catch ( e ) { /* ignore */ }
+		try {
+			const requested = window.sessionStorage.getItem( RESTORE_KEY );
+			if ( null !== requested ) {
+				window.sessionStorage.removeItem( RESTORE_KEY );
+				back = back || requested === window.location.pathname.replace( /\/+$/, '' );
+			}
+		} catch ( e ) { /* ignore */ }
+		return back;
+	}
+
+	function readState() {
+		try {
+			const state = JSON.parse( window.sessionStorage.getItem( STATE_KEY ) || 'null' );
+			if ( state && state.filters && Date.now() - ( state.time || 0 ) < STATE_TTL ) {
+				return state;
+			}
+		} catch ( e ) { /* ignore */ }
+		return null;
+	}
+
+	function applyFilters( filters ) {
+		[ [ selSpeaker, 'speaker' ], [ selBook, 'book' ], [ selSeries, 'series' ], [ selYear, 'year' ], [ selSort, 'sort' ] ].forEach( function ( pair ) {
+			const select = pair[0];
+			const value  = filters[ pair[1] ];
+			if ( select && value && Array.prototype.some.call( select.options, function ( o ) { return o.value === value; } ) ) {
+				select.value = value;
+			}
+		} );
+	}
+
+	function restoreScroll( state ) {
+		const card = state.href
+			? Array.prototype.find.call( grid.querySelectorAll( 'a.servantly-card' ), function ( a ) { return a.href === state.href; } )
+			: null;
+		const targetY = function () {
+			if ( card && 'number' === typeof state.cardTop ) {
+				return card.getBoundingClientRect().top + window.scrollY - state.cardTop;
+			}
+			return state.scrollY || 0;
+		};
+		window.scrollTo( 0, Math.max( 0, targetY() ) );
+		const settled = window.scrollY;
+		if ( card ) {
+			card.focus( { preventScroll: true } );
+		}
+		// Fonts or images above may still change height; correct once unless the visitor has scrolled.
+		window.setTimeout( function () {
+			if ( window.scrollY === settled ) {
+				window.scrollTo( 0, Math.max( 0, targetY() ) );
+			}
+		}, 350 );
+	}
+
+	function redrawFromState( state ) {
+		renderFilters( state.filterData );
+		filterData = state.filterData;
+		applyFilters( state.filters );
+		shownSermons = state.sermons;
+		currentPage  = state.currentPage;
+		totalPages   = state.totalPages;
+		activeParams = buildParams();
+
+		const cards = document.createDocumentFragment();
+		shownSermons.forEach( function ( sermon ) {
+			cards.appendChild( buildCard( sermon ) );
+		} );
+		grid.innerHTML = '';
+		grid.appendChild( cards );
+		noResults.hidden = true;
+		loadMore.hidden  = currentPage > totalPages;
+	}
+
+	grid.addEventListener( 'click', function ( e ) {
+		const card = e.target.closest ? e.target.closest( 'a.servantly-card' ) : null;
+		if ( card && 0 === e.button && ! e.metaKey && ! e.ctrlKey && ! e.shiftKey && ! e.altKey ) {
+			lastCard = { href: card.href, top: card.getBoundingClientRect().top };
+			saveState();
+		}
+	} );
+	window.addEventListener( 'pagehide', saveState );
+
 	/* ── Bootstrap ───────────────────────────────────────────────────────── */
 	init();
 
 	async function init() {
+		const state = isReturnVisit() ? readState() : null;
+		if ( state && 'scrollRestoration' in window.history ) {
+			window.history.scrollRestoration = 'manual';
+		}
+
+		if ( state && Array.isArray( state.sermons ) && state.sermons.length && state.filterData ) {
+			redrawFromState( state );
+			restoreScroll( state );
+			return;
+		}
+
 		await populateFilters();
+
+		if ( ! state ) {
+			await fetchSermons( true );
+			return;
+		}
+
+		applyFilters( state.filters );
 		await fetchSermons( true );
+		while ( currentPage <= state.pages && currentPage <= totalPages ) {
+			const before = currentPage;
+			await fetchSermons( false );
+			if ( currentPage === before ) {
+				break;
+			}
+		}
+		restoreScroll( state );
 	}
 
 	/* ── Populate filter dropdowns via /filters endpoint ─────────────────── */
@@ -43,13 +206,18 @@
 			const res  = await apiFetch( API + '/filters' );
 			const data = await res.json();
 
-			appendGroupedOrFlatFilterOptions( selSpeaker, data.speakers || [] );
-			appendGroupedOrFlatFilterOptions( selBook, data.books || [] );
-			appendOptions( selSeries, data.series || [] );
-			appendYears( selYear, data.years || [] );
+			renderFilters( data );
+			filterData = data;
 		} catch ( e ) {
 			// Non-fatal — dropdowns stay at "All X" defaults.
 		}
+	}
+
+	function renderFilters( data ) {
+		appendGroupedOrFlatFilterOptions( selSpeaker, data.speakers || [] );
+		appendGroupedOrFlatFilterOptions( selBook, data.books || [] );
+		appendOptions( selSeries, data.series || [] );
+		appendYears( selYear, data.years || [] );
 	}
 
 	function appendOptions( select, items ) {
@@ -144,6 +312,7 @@
 
 			if ( reset ) {
 				grid.innerHTML = '';
+				shownSermons   = [];
 			} else {
 				grid.querySelector( '.servantly-loading' ) && grid.querySelector( '.servantly-loading' ).remove();
 			}
@@ -157,6 +326,7 @@
 				data.sermons.forEach( function ( sermon ) {
 					grid.appendChild( buildCard( sermon ) );
 				} );
+				shownSermons = shownSermons.concat( data.sermons );
 
 				noResults.hidden = true;
 				currentPage++;

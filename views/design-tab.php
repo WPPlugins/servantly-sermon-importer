@@ -31,6 +31,11 @@ function servantly_si_render_design_tab( SERVANTLY_SI_Admin $admin ): void {
 	$hero_layout    = $opts['hero_shortcode_layout'] ?? 'classic';
 	$archive_layout = $opts['archive_layout'] ?? 'grid';
 	$desc_style     = $opts['description_style'] ?? 'article';
+	$nav_style      = in_array( $opts['single_nav_style'] ?? 'none', SERVANTLY_SI_Template::NAV_STYLES, true ) ? $opts['single_nav_style'] : 'none';
+	$nav_back_label = (string) ( $opts['single_nav_back_label'] ?? '' );
+	$nav_home_label = (string) ( $opts['single_nav_home_label'] ?? '' );
+	$nav_show_home  = '0' !== (string) ( $opts['single_nav_show_home'] ?? '1' );
+	$nav_page_id    = absint( $opts['single_nav_archive_page'] ?? 0 );
 
 	?>
 <style>
@@ -345,6 +350,67 @@ function servantly_si_render_design_tab( SERVANTLY_SI_Admin $admin ): void {
 		);
 		?>
 	</p>
+
+	<h4 style="margin:0 0 6px;"><?php esc_html_e( 'Page navigation', 'servantly-sermon-importer' ); ?></h4>
+	<p class="description" style="margin-bottom:10px;"><?php esc_html_e( 'Shows a way back to your sermons above the title on every sermon page, in every layout. Phones always see the short back-link form.', 'servantly-sermon-importer' ); ?></p>
+	<fieldset style="margin:0 0 12px;">
+		<legend class="screen-reader-text"><?php esc_html_e( 'Page navigation', 'servantly-sermon-importer' ); ?></legend>
+		<?php
+		$nav_choices = array(
+			'none'       => __( 'None', 'servantly-sermon-importer' ),
+			'back'       => __( 'Back button ("← All Sermons")', 'servantly-sermon-importer' ),
+			'breadcrumb' => __( 'Breadcrumb ("Home › Sermons › 2 Timothy › Title")', 'servantly-sermon-importer' ),
+		);
+		foreach ( $nav_choices as $slug => $label ) :
+			?>
+		<label style="display:block;margin:0 0 6px;">
+			<input type="radio" name="servantly_si_options[single_nav_style]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( $nav_style, $slug ); ?>>
+			<?php echo esc_html( $label ); ?>
+		</label>
+		<?php endforeach; ?>
+	</fieldset>
+	<table class="form-table" role="presentation" style="margin:0 0 32px;">
+		<tr>
+			<th scope="row"><label for="servantly-nav-back-label"><?php esc_html_e( 'Back button text', 'servantly-sermon-importer' ); ?></label></th>
+			<td><input type="text" class="regular-text" id="servantly-nav-back-label" name="servantly_si_options[single_nav_back_label]" value="<?php echo esc_attr( $nav_back_label ); ?>" placeholder="<?php esc_attr_e( 'All Sermons', 'servantly-sermon-importer' ); ?>"></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="servantly-nav-home-label"><?php esc_html_e( 'First breadcrumb item', 'servantly-sermon-importer' ); ?></label></th>
+			<td>
+				<input type="text" class="regular-text" id="servantly-nav-home-label" name="servantly_si_options[single_nav_home_label]" value="<?php echo esc_attr( $nav_home_label ); ?>" placeholder="<?php esc_attr_e( 'Home', 'servantly-sermon-importer' ); ?>">
+				<label style="display:block;margin-top:8px;">
+					<input type="checkbox" name="servantly_si_options[single_nav_show_home]" value="1" <?php checked( $nav_show_home ); ?>>
+					<?php esc_html_e( 'Start the breadcrumb with the home page', 'servantly-sermon-importer' ); ?>
+				</label>
+			</td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="servantly-nav-archive-page"><?php esc_html_e( 'Sermons page', 'servantly-sermon-importer' ); ?></label></th>
+			<td>
+				<?php
+				wp_dropdown_pages(
+					array(
+						'name'              => 'servantly_si_options[single_nav_archive_page]',
+						'id'                => 'servantly-nav-archive-page',
+						'selected'          => (int) $nav_page_id,
+						'show_option_none'  => esc_html__( '— Detect automatically —', 'servantly-sermon-importer' ),
+						'option_none_value' => '0',
+					)
+				);
+				$nav_auto = SERVANTLY_SI_Template::nav_archive_target( array( 'single_nav_archive_page' => 0 ) );
+				?>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: %s: URL the back button and "Sermons" breadcrumb currently link to. */
+						esc_html__( 'Where "Sermons" and the back button link to. Detect automatically uses the first published page with the Sermon Archive template, or else the Sermons category: %s', 'servantly-sermon-importer' ),
+						'<code>' . esc_html( $nav_auto['url'] ) . '</code>'
+					);
+					?>
+				</p>
+			</td>
+		</tr>
+	</table>
 
 	<h3><?php esc_html_e( 'Homepage Hero Shortcode', 'servantly-sermon-importer' ); ?></h3>
 	<p class="description"><?php esc_html_e( 'Controls the [servantly_latest_sermon] hero block on your homepage.', 'servantly-sermon-importer' ); ?></p>

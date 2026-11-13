@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.3.3
+Stable tag: 2.3.5
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -370,6 +370,15 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.3.5 =
+* New: Page navigation on single sermon pages (Design tab). Choose None (the default), a "← All Sermons" back button, or a breadcrumb trail (Home › Sermons › series or book › title). It sits above the title in every layout, and phones see a short "‹ Sermons" link.
+* New: Choose which page "Sermons" links to, or let it find the page using the Sermon Archive template automatically. The back button text and first breadcrumb item can be renamed, and Home can be left out.
+* New: Breadcrumb mode adds BreadcrumbList structured data for search engines. When Yoast SEO or Rank Math is active, their breadcrumbs and schema are used instead.
+* New: Going back to the sermon archive from a sermon returns to the same filters, the same number of loaded sermons, and the same spot on the page.
+
+= 2.3.4 =
+* New: The Legacy Standard Bible (LSB) is now available as a scripture link translation.
+
 = 2.3.3 =
 * Fix: Printed notes and transcripts no longer cut cards, rows or headings in half at a page break (most noticeable in Safari). Each block that won't fit moves to the next page whole, along with the heading above it.
 * Improvement: When "My Notes" lines are on, leftover space on the last printed page fills with full-width note lines, with the footer at the bottom.
@@ -478,6 +487,12 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.3.5 =
+Adds optional back button or breadcrumb navigation to sermon pages, and returns visitors to the same spot in the sermon archive when they go back. Nothing changes until you pick a navigation style.
+
+= 2.3.4 =
+Adds the Legacy Standard Bible (LSB) as a scripture link translation.
 
 = 2.3.3 =
 Cleaner printed notes: no more cards or headings cut across pages, and the last page fills with extra note lines.
