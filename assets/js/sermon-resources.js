@@ -242,26 +242,26 @@
 			} );
 		} );
 
-		// Back button / "Sermons" breadcrumb: when the visitor came straight from
-		// the sermons page, go back in history so their filters and scroll
-		// position survive. Otherwise follow the link, and ask the sermons page
-		// to restore its last state in this tab (sermons.js) if it has one.
+		// Back button / "Sermons" breadcrumb: ask the sermons page to restore its
+		// last state in this tab (sermons.js). When the visitor came straight
+		// from the sermons page, go back in history; otherwise follow the link.
+		// The request is set either way because Safari on the Mac can reload the
+		// page on history.back() and report it as a plain reload.
 		document.querySelectorAll( '[data-servantly-back]' ).forEach( function ( link ) {
 			link.addEventListener( 'click', function ( e ) {
 				if ( e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ) { return; }
 				try {
 					var dest     = new URL( link.href, window.location.href );
 					var destPath = dest.pathname.replace( /\/+$/, '' );
+					if ( dest.origin === window.location.origin ) {
+						window.sessionStorage.setItem( 'servantlySiArchiveRestore', destPath + '|' + Date.now() );
+					}
 					if ( document.referrer && window.history.length >= 2 ) {
 						var ref = new URL( document.referrer );
 						if ( ref.origin === dest.origin && ref.pathname.replace( /\/+$/, '' ) === destPath && ref.search === dest.search ) {
 							e.preventDefault();
 							window.history.back();
-							return;
 						}
-					}
-					if ( dest.origin === window.location.origin ) {
-						window.sessionStorage.setItem( 'servantlySiArchiveRestore', destPath );
 					}
 				} catch ( err ) { /* fall through to the normal link */ }
 			} );

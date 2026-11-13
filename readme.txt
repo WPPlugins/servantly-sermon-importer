@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.3.7
+Stable tag: 2.3.8
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -370,6 +370,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 
 == Changelog ==
 
+= 2.3.8 =
+* Fix: In Safari on the Mac, the sermon page's back button and "Sermons" breadcrumb now return visitors to the same spot in the sermon archive instead of the top. Safari can reload the archive when going back and report it as a plain reload, so the archive missed that it should restore.
+
 = 2.3.7 =
 * Fix: The sermon archive's "Load More Sermons" button now disappears once every sermon has been loaded, instead of staying visible with nothing left to load.
 
@@ -494,6 +497,9 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 * Initial public release.
 
 == Upgrade Notice ==
+
+= 2.3.8 =
+Safari on the Mac now returns to the same spot in the sermon archive when visitors use the sermon page's back button or breadcrumb.
 
 = 2.3.7 =
 The sermon archive's "Load More Sermons" button now hides once every sermon has been loaded.

@@ -47,6 +47,7 @@
 	const STATE_KEY   = 'servantlySiArchive:' + PATH_KEY;
 	const RESTORE_KEY = 'servantlySiArchiveRestore';
 	const STATE_TTL   = 30 * 60 * 1000;
+	const RESTORE_TTL = 60 * 1000;
 	let lastCard      = null;
 
 	function filterValues() {
@@ -90,10 +91,15 @@
 			back = nav ? 'back_forward' === nav.type : !! ( performance.navigation && 2 === performance.navigation.type );
 		} catch ( e ) { /* ignore */ }
 		try {
+			// Safari on the Mac can report a back visit as a reload here.
+			back = back || !! ( window.navigation && navigation.activation && 'traverse' === navigation.activation.navigationType );
+		} catch ( e ) { /* ignore */ }
+		try {
 			const requested = window.sessionStorage.getItem( RESTORE_KEY );
 			if ( null !== requested ) {
 				window.sessionStorage.removeItem( RESTORE_KEY );
-				back = back || requested === window.location.pathname.replace( /\/+$/, '' );
+				const parts = requested.split( '|' );
+				back = back || ( parts[0] === window.location.pathname.replace( /\/+$/, '' ) && Date.now() - Number( parts[1] || 0 ) < RESTORE_TTL );
 			}
 		} catch ( e ) { /* ignore */ }
 		return back;
@@ -169,6 +175,12 @@
 		}
 	} );
 	window.addEventListener( 'pagehide', saveState );
+	window.addEventListener( 'pageshow', function ( e ) {
+		if ( e.persisted ) {
+			// Restored as it was; a back link's restore request is not needed.
+			try { window.sessionStorage.removeItem( RESTORE_KEY ); } catch ( err ) { /* ignore */ }
+		}
+	} );
 
 	/* ── Bootstrap ───────────────────────────────────────────────────────── */
 	init();
