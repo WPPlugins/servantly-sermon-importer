@@ -7,7 +7,7 @@
  * Plugin Name:       Servantly Sermon Archive with YouTube Import and Live Detection
  * Plugin URI:        https://servantly.org
  * Description:       Pulls videos from the YouTube channel you connect (any church or ministry) and imports them as standard WordPress posts in the Sermons category, with custom taxonomies compatible with Search & Filter.
- * Version:           2.3.8
+ * Version:           2.3.10
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            WhoKnew.io
@@ -35,7 +35,7 @@ if ( ! is_ssl() && 'https' === $servantly_si_forwarded_proto ) {
 }
 unset( $servantly_si_forwarded_proto );
 
-define( 'SERVANTLY_SI_VERSION', '2.3.8' );
+define( 'SERVANTLY_SI_VERSION', '2.3.10' );
 define( 'SERVANTLY_SI_FILE', __FILE__ );
 define( 'SERVANTLY_SI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SERVANTLY_SI_URL', plugin_dir_url( __FILE__ ) );
@@ -54,6 +54,86 @@ require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-scheduler.php';
 require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-live-detector.php';
 require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-shortcode.php';
 require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-watch.php';
+
+/**
+ * Protestant canon in reading order: 39 Old Testament books, then 27 New Testament books.
+ *
+ * @return array{old: string[], new: string[]}
+ */
+function servantly_si_bible_canon_groups(): array {
+	return array(
+		'old' => array(
+			'Genesis',
+			'Exodus',
+			'Leviticus',
+			'Numbers',
+			'Deuteronomy',
+			'Joshua',
+			'Judges',
+			'Ruth',
+			'1 Samuel',
+			'2 Samuel',
+			'1 Kings',
+			'2 Kings',
+			'1 Chronicles',
+			'2 Chronicles',
+			'Ezra',
+			'Nehemiah',
+			'Esther',
+			'Job',
+			'Psalms',
+			'Proverbs',
+			'Ecclesiastes',
+			'Song of Solomon',
+			'Isaiah',
+			'Jeremiah',
+			'Lamentations',
+			'Ezekiel',
+			'Daniel',
+			'Hosea',
+			'Joel',
+			'Amos',
+			'Obadiah',
+			'Jonah',
+			'Micah',
+			'Nahum',
+			'Habakkuk',
+			'Zephaniah',
+			'Haggai',
+			'Zechariah',
+			'Malachi',
+		),
+		'new' => array(
+			'Matthew',
+			'Mark',
+			'Luke',
+			'John',
+			'Acts',
+			'Romans',
+			'1 Corinthians',
+			'2 Corinthians',
+			'Galatians',
+			'Ephesians',
+			'Philippians',
+			'Colossians',
+			'1 Thessalonians',
+			'2 Thessalonians',
+			'1 Timothy',
+			'2 Timothy',
+			'Titus',
+			'Philemon',
+			'Hebrews',
+			'James',
+			'1 Peter',
+			'2 Peter',
+			'1 John',
+			'2 John',
+			'3 John',
+			'Jude',
+			'Revelation',
+		),
+	);
+}
 
 /**
  * Register custom taxonomies against the standard 'post' type.

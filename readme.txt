@@ -2,9 +2,9 @@
 Contributors: whoknewio
 Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.8
+Stable tag: 2.3.10
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -369,6 +369,12 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 25. Watch Online page — live sermon in progress with the YouTube live chat panel open
 
 == Changelog ==
+
+= 2.3.10 =
+* Declared compatibility with WordPress 7.2.
+
+= 2.3.9 =
+* Improvement: The Book menu on Manage Sermons lists all 66 Bible books in order, Old Testament (Genesis through Malachi) then New Testament (Matthew through Revelation), including books such as Obadiah that do not have a sermon yet.
 
 = 2.3.8 =
 * Fix: In Safari on the Mac, the sermon page's back button and "Sermons" breadcrumb now return visitors to the same spot in the sermon archive instead of the top. Safari can reload the archive when going back and report it as a plain reload, so the archive missed that it should restore.

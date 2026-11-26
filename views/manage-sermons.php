@@ -36,13 +36,13 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 			'hide_empty' => false,
 		)
 	);
-	$all_books     = get_terms(
-		array(
-			'taxonomy'   => 'servantly_si_sermon_book',
-			'hide_empty' => false,
-		)
+	$bible_groups     = servantly_si_bible_canon_groups();
+	$canon_book_names = array_merge( $bible_groups['old'], $bible_groups['new'] );
+	$book_groups      = array(
+		'old' => __( 'Old Testament', 'servantly-sermon-importer' ),
+		'new' => __( 'New Testament', 'servantly-sermon-importer' ),
 	);
-	$all_series    = get_terms(
+	$all_series       = get_terms(
 		array(
 			'taxonomy'   => 'servantly_si_sermon_series',
 			'hide_empty' => false,
@@ -197,17 +197,23 @@ function servantly_si_render_manage_sermons_tab( SERVANTLY_SI_Admin $admin ): vo
 			<select class="servantly-si-field" data-field="book">
 				<option value=""><?php esc_html_e( '— None —', 'servantly-sermon-importer' ); ?></option>
 				<?php
-				if ( ! is_wp_error( $all_books ) ) {
-					foreach ( $all_books as $servantly_term ) {
+				foreach ( $book_groups as $book_group_key => $book_group_label ) :
+					?>
+				<optgroup label="<?php echo esc_attr( $book_group_label ); ?>">
+					<?php
+					foreach ( $bible_groups[ $book_group_key ] as $book_name ) {
 						printf(
 							'<option value="%s"%s>%s</option>',
-							esc_attr( $servantly_term->name ),
-							selected( $cur_book, $servantly_term->name, false ),
-							esc_html( $servantly_term->name )
+							esc_attr( $book_name ),
+							selected( $cur_book, $book_name, false ),
+							esc_html( $book_name )
 						);
 					}
-				}
-				if ( $cur_book && ! in_array( $cur_book, wp_list_pluck( is_wp_error( $all_books ) ? array() : $all_books, 'name' ), true ) ) {
+					?>
+				</optgroup>
+					<?php
+				endforeach;
+				if ( $cur_book && ! in_array( $cur_book, $canon_book_names, true ) ) {
 					printf(
 						'<option value="%s" selected>%s</option>',
 						esc_attr( $cur_book ),
