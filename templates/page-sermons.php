@@ -152,6 +152,7 @@ function servantly_si_render_page_sermons_template(): void {
 				foreach ( $recent_query->posts as $recent_post ) {
 					$r_thumb     = esc_url( servantly_si_card_thumbnail( (string) get_post_meta( $recent_post->ID, 'sermon_thumbnail', true ) ) );
 					$r_scripture = esc_html( (string) get_post_meta( $recent_post->ID, 'sermon_scripture', true ) );
+					$r_duration  = servantly_si_duration_label_for_post( $recent_post->ID );
 					$r_spk       = wp_get_post_terms( $recent_post->ID, 'servantly_si_sermon_speaker', array( 'fields' => 'names' ) );
 					$r_ser       = wp_get_post_terms( $recent_post->ID, 'servantly_si_sermon_series', array( 'fields' => 'names' ) );
 					$r_speaker   = ! is_wp_error( $r_spk ) && ! empty( $r_spk ) ? esc_html( $r_spk[0] ) : '';
@@ -174,6 +175,9 @@ function servantly_si_render_page_sermons_template(): void {
 									<span class="servantly-card__speaker"><?php echo esc_html( $r_speaker ); ?></span>
 								<?php endif; ?>
 								<span class="servantly-card__date"><?php echo esc_html( get_the_date( 'm/d/Y', $recent_post ) ); ?></span>
+								<?php if ( '' !== $r_duration ) : ?>
+									<span class="servantly-card__duration"><?php echo esc_html( $r_duration ); ?></span>
+								<?php endif; ?>
 							</p>
 						</div>
 					</a>

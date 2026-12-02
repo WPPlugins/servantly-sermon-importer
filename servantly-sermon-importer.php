@@ -7,7 +7,7 @@
  * Plugin Name:       Servantly Sermon Archive with YouTube Import and Live Detection
  * Plugin URI:        https://servantly.org
  * Description:       Pulls videos from the YouTube channel you connect (any church or ministry) and imports them as standard WordPress posts in the Sermons category, with custom taxonomies compatible with Search & Filter.
- * Version:           2.3.10
+ * Version:           2.3.11
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            WhoKnew.io
@@ -35,7 +35,7 @@ if ( ! is_ssl() && 'https' === $servantly_si_forwarded_proto ) {
 }
 unset( $servantly_si_forwarded_proto );
 
-define( 'SERVANTLY_SI_VERSION', '2.3.10' );
+define( 'SERVANTLY_SI_VERSION', '2.3.11' );
 define( 'SERVANTLY_SI_FILE', __FILE__ );
 define( 'SERVANTLY_SI_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SERVANTLY_SI_URL', plugin_dir_url( __FILE__ ) );
@@ -54,6 +54,12 @@ require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-scheduler.php';
 require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-live-detector.php';
 require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-shortcode.php';
 require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-watch.php';
+require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-schema.php';
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once SERVANTLY_SI_DIR . 'includes/class-servantly-si-cli.php';
+	SERVANTLY_SI_CLI::register();
+}
 
 /**
  * Protestant canon in reading order: 39 Old Testament books, then 27 New Testament books.
@@ -279,6 +285,36 @@ function servantly_si_register_meta(): void {
 		)
 	);
 
+	register_post_meta(
+		'post',
+		'transcript_word_count',
+		array(
+			'type'              => 'integer',
+			'single'            => true,
+			'show_in_rest'      => true,
+			'sanitize_callback' => 'absint',
+			'auth_callback'     => static function (): bool {
+				return current_user_can( 'edit_posts' );
+			},
+		)
+	);
+
+	// ISO 8601 length from YouTube contentDetails.duration, for example PT48M12S.
+	// sermon_duration_seconds stays in place for the vertical-video filter.
+	register_post_meta(
+		'post',
+		'sermon_duration',
+		array(
+			'type'              => 'string',
+			'single'            => true,
+			'show_in_rest'      => true,
+			'sanitize_callback' => array( 'SERVANTLY_SI_YouTube_API', 'normalize_iso8601_duration' ),
+			'auth_callback'     => static function (): bool {
+				return current_user_can( 'edit_posts' );
+			},
+		)
+	);
+
 	// HTML/text fields — sanitize but allow HTML tags.
 	foreach ( array( 'sermon_description', 'sermon_notes_html', 'sermon_transcript_html' ) as $html_key ) {
 		register_post_meta(
@@ -297,6 +333,111 @@ function servantly_si_register_meta(): void {
 	}
 }
 add_action( 'init', 'servantly_si_register_meta' );
+
+/**
+ * Word count of a saved sermon transcript.
+ *
+ * Tags and the "About this transcript" note are not part of the sermon.
+ *
+ * @param string $html Transcript HTML.
+ * @return int
+ */
+function servantly_si_transcript_word_count( string $html ): int {
+	$html = (string) preg_replace(
+		'/<div\b[^>]*>\s*<p\b[^>]*>\s*About this transcript\s*<\/p>.*?<\/div>/is',
+		'',
+		$html
+	);
+	$text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+	if ( '' === $text ) {
+		return 0;
+	}
+
+	$words = preg_split( '/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY );
+	return is_array( $words ) ? count( $words ) : 0;
+}
+
+/**
+ * Keep transcript_word_count in step with the transcript that was just saved.
+ *
+ * @param int    $meta_id    Meta row ID.
+ * @param int    $post_id    Post ID.
+ * @param string $meta_key   Meta key.
+ * @param mixed  $meta_value Saved value.
+ */
+function servantly_si_sync_transcript_word_count( $meta_id, $post_id, $meta_key, $meta_value ): void {
+	unset( $meta_id );
+	if ( 'sermon_transcript_html' !== $meta_key ) {
+		return;
+	}
+
+	$count = servantly_si_transcript_word_count( (string) $meta_value );
+	if ( $count > 0 ) {
+		update_post_meta( (int) $post_id, 'transcript_word_count', $count );
+		return;
+	}
+
+	delete_post_meta( (int) $post_id, 'transcript_word_count' );
+}
+add_action( 'added_post_meta', 'servantly_si_sync_transcript_word_count', 10, 4 );
+add_action( 'updated_post_meta', 'servantly_si_sync_transcript_word_count', 10, 4 );
+
+/**
+ * Drop the count when the transcript itself is removed.
+ *
+ * @param array<int> $meta_ids Deleted meta row IDs.
+ * @param int        $post_id  Post ID.
+ * @param string     $meta_key Meta key.
+ */
+function servantly_si_clear_transcript_word_count( $meta_ids, $post_id, $meta_key ): void {
+	unset( $meta_ids );
+	if ( 'sermon_transcript_html' !== $meta_key ) {
+		return;
+	}
+	delete_post_meta( (int) $post_id, 'transcript_word_count' );
+}
+add_action( 'deleted_post_meta', 'servantly_si_clear_transcript_word_count', 10, 3 );
+
+/**
+ * Count words for sermons that already have a transcript.
+ */
+function servantly_si_backfill_transcript_word_counts(): void {
+	if ( get_option( 'servantly_si_transcript_word_count_backfill' ) ) {
+		return;
+	}
+
+	$post_ids = get_posts(
+		array(
+			'post_type'              => 'post',
+			'post_status'            => 'any',
+			'posts_per_page'         => -1,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+			'meta_query'             => array(
+				array(
+					'key'     => 'sermon_transcript_html',
+					'compare' => 'EXISTS',
+				),
+			),
+		)
+	);
+
+	foreach ( $post_ids as $post_id ) {
+		$html  = (string) get_post_meta( (int) $post_id, 'sermon_transcript_html', true );
+		$count = servantly_si_transcript_word_count( $html );
+		if ( $count > 0 ) {
+			update_post_meta( (int) $post_id, 'transcript_word_count', $count );
+		} else {
+			delete_post_meta( (int) $post_id, 'transcript_word_count' );
+		}
+	}
+
+	update_option( 'servantly_si_transcript_word_count_backfill', '1', false );
+}
+add_action( 'admin_init', 'servantly_si_backfill_transcript_word_counts' );
 
 /**
  * Meta query clause that drops vertical sermons when the setting is on.
@@ -435,6 +576,52 @@ function servantly_si_card_thumbnail( string $url ): string {
 }
 
 /**
+ * YouTube thumbnail URLs for a video, largest first.
+ *
+ * The maxresdefault image is listed first. sddefault and hqdefault follow so a
+ * consumer can use the next image when the larger one does not exist. A stored
+ * thumbnail that is not already one of those three is appended.
+ *
+ * @param string $video_id YouTube video ID.
+ * @param string $stored   sermon_thumbnail value, if any.
+ * @return array<int, string>
+ */
+function servantly_si_youtube_thumbnail_urls( string $video_id, string $stored = '' ): array {
+	$urls     = array();
+	$video_id = sanitize_text_field( $video_id );
+	if ( preg_match( '/^[A-Za-z0-9_-]{6,64}$/', $video_id ) ) {
+		$id = rawurlencode( $video_id );
+		foreach ( array( 'maxresdefault', 'sddefault', 'hqdefault' ) as $size ) {
+			$urls[] = 'https://i.ytimg.com/vi/' . $id . '/' . $size . '.jpg';
+		}
+	}
+
+	$stored = esc_url_raw( trim( $stored ) );
+	if ( '' !== $stored && ! in_array( $stored, $urls, true ) ) {
+		$urls[] = $stored;
+	}
+
+	return $urls;
+}
+
+/**
+ * Readable sermon length for cards and the single sermon page.
+ *
+ * Uses the stored seconds when present, otherwise the ISO 8601 duration.
+ *
+ * @param int $post_id Sermon post ID.
+ * @return string Label such as "48 min", or '' when the length is unknown.
+ */
+function servantly_si_duration_label_for_post( int $post_id ): string {
+	$seconds = get_post_meta( $post_id, 'sermon_duration_seconds', true );
+	if ( ! is_numeric( $seconds ) || (int) $seconds < 1 ) {
+		$seconds = SERVANTLY_SI_YouTube_API::parse_iso8601_duration( (string) get_post_meta( $post_id, 'sermon_duration', true ) );
+	}
+
+	return SERVANTLY_SI_YouTube_API::format_duration_label( (int) $seconds );
+}
+
+/**
  * Queue a background pass that stores shape and length on existing sermons.
  */
 function servantly_si_schedule_vertical_classify(): void {
@@ -563,6 +750,9 @@ add_action(
 
 // Page template + asset loading.
 ( new SERVANTLY_SI_Template() )->register();
+
+// VideoObject schema and social sharing images.
+( new SERVANTLY_SI_Schema() )->register();
 
 // Homepage hero shortcode.
 ( new SERVANTLY_SI_Shortcode() )->register();

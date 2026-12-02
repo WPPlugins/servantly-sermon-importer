@@ -432,6 +432,90 @@ class SERVANTLY_SI_YouTube_API {
 	}
 
 	/**
+	 * Keep a YouTube duration only when it is a real ISO 8601 length.
+	 *
+	 * @param mixed $duration Raw contentDetails.duration value.
+	 * @return string Uppercase duration such as PT48M12S, or '' when it is not usable.
+	 */
+	public static function normalize_iso8601_duration( $duration ): string {
+		$duration = strtoupper( trim( sanitize_text_field( (string) $duration ) ) );
+		if ( ! preg_match( '/^P(?:\d+D)?T(?:\d+H)?(?:\d+M)?(?:\d+S)?$/', $duration ) ) {
+			return '';
+		}
+		if ( self::parse_iso8601_duration( $duration ) < 1 ) {
+			return '';
+		}
+		return $duration;
+	}
+
+	/**
+	 * Build an ISO 8601 duration from a length in seconds.
+	 *
+	 * @param int $seconds Length in seconds.
+	 * @return string Duration such as PT48M12S, or '' when the length is empty.
+	 */
+	public static function seconds_to_iso8601( int $seconds ): string {
+		if ( $seconds < 1 ) {
+			return '';
+		}
+
+		$hours   = intdiv( $seconds, HOUR_IN_SECONDS );
+		$minutes = intdiv( $seconds % HOUR_IN_SECONDS, MINUTE_IN_SECONDS );
+		$remain  = $seconds % MINUTE_IN_SECONDS;
+		$iso     = 'PT';
+
+		if ( $hours > 0 ) {
+			$iso .= $hours . 'H';
+		}
+		if ( $minutes > 0 ) {
+			$iso .= $minutes . 'M';
+		}
+		if ( $remain > 0 || ( 0 === $hours && 0 === $minutes ) ) {
+			$iso .= $remain . 'S';
+		}
+
+		return $iso;
+	}
+
+	/**
+	 * Short label for a sermon length, rounded to the nearest minute.
+	 *
+	 * @param int $seconds Length in seconds.
+	 * @return string Label such as "48 min" or "1 hr 2 min", or '' when unknown.
+	 */
+	public static function format_duration_label( int $seconds ): string {
+		if ( $seconds < 1 ) {
+			return '';
+		}
+
+		$minutes = (int) max( 1, (int) round( $seconds / MINUTE_IN_SECONDS ) );
+		$hours   = intdiv( $minutes, 60 );
+		$mins    = $minutes % 60;
+
+		if ( $hours > 0 && $mins > 0 ) {
+			return sprintf(
+				/* translators: 1: number of hours, 2: number of minutes. */
+				__( '%1$d hr %2$d min', 'servantly-sermon-importer' ),
+				$hours,
+				$mins
+			);
+		}
+		if ( $hours > 0 ) {
+			return sprintf(
+				/* translators: %d: number of hours. */
+				_n( '%d hr', '%d hr', $hours, 'servantly-sermon-importer' ),
+				$hours
+			);
+		}
+
+		return sprintf(
+			/* translators: %d: number of minutes. */
+			_n( '%d min', '%d min', $minutes, 'servantly-sermon-importer' ),
+			$minutes
+		);
+	}
+
+	/**
 	 * Look up duration and portrait-or-square shape for a set of video IDs.
 	 *
 	 * Each videos.list call costs 1 quota unit and accepts 50 IDs. Player embed
@@ -440,8 +524,9 @@ class SERVANTLY_SI_YouTube_API {
 	 * not available with this plugin's API key.
 	 *
 	 * @param array<int, string> $video_ids YouTube video IDs.
-	 * @return array<string, array{is_vertical: string, duration_seconds: int}>|WP_Error
+	 * @return array<string, array{is_vertical: string, duration_seconds: int, duration: string}>|WP_Error
 	 *         Map of video ID to shape. duration_seconds is -1 when YouTube omitted a parseable length.
+	 *         duration is the ISO 8601 value, or '' when none was returned.
 	 *         IDs missing from a successful response are marked not vertical.
 	 */
 	public function classify_video_ids( array $video_ids ) {
@@ -486,7 +571,7 @@ class SERVANTLY_SI_YouTube_API {
 	 * Classify one videos.list page (at most 50 IDs).
 	 *
 	 * @param array<int, string> $video_ids Video IDs, already sanitized.
-	 * @return array<string, array{is_vertical: string, duration_seconds: int}>|WP_Error
+	 * @return array<string, array{is_vertical: string, duration_seconds: int, duration: string}>|WP_Error
 	 */
 	private function classify_video_batch( array $video_ids ) {
 		$url      = add_query_arg(
@@ -551,6 +636,7 @@ class SERVANTLY_SI_YouTube_API {
 			$out[ $video_id ] = $found[ $video_id ] ?? array(
 				'is_vertical'      => '0',
 				'duration_seconds' => -1,
+				'duration'         => '',
 			);
 		}
 
@@ -564,7 +650,7 @@ class SERVANTLY_SI_YouTube_API {
 	 * vertical so a later pass does not retry the same ID forever.
 	 *
 	 * @param array<string, mixed> $item videos.list item.
-	 * @return array{is_vertical: string, duration_seconds: int}
+	 * @return array{is_vertical: string, duration_seconds: int, duration: string}
 	 */
 	private static function shape_from_video_item( array $item ): array {
 		$player = isset( $item['player'] ) && is_array( $item['player'] ) ? $item['player'] : array();
@@ -589,6 +675,7 @@ class SERVANTLY_SI_YouTube_API {
 		return array(
 			'is_vertical'      => $is_vertical,
 			'duration_seconds' => self::parse_iso8601_duration( $raw_duration ),
+			'duration'         => self::normalize_iso8601_duration( $raw_duration ),
 		);
 	}
 }

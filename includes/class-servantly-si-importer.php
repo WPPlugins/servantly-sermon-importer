@@ -116,7 +116,7 @@ class SERVANTLY_SI_Importer {
 	}
 
 	/**
-	 * Add is_vertical and duration_seconds onto playlist rows from videos.list.
+	 * Add is_vertical, duration_seconds, and the ISO 8601 duration onto playlist rows from videos.list.
 	 *
 	 * A failed lookup leaves the rows unchanged so the import still creates posts.
 	 * The background classifier fills those in later when hiding is turned on.
@@ -146,6 +146,9 @@ class SERVANTLY_SI_Importer {
 				continue;
 			}
 			$videos[ $index ]['is_vertical'] = $shapes[ $id ]['is_vertical'];
+			if ( isset( $shapes[ $id ]['duration'] ) && '' !== (string) $shapes[ $id ]['duration'] ) {
+				$videos[ $index ]['duration'] = (string) $shapes[ $id ]['duration'];
+			}
 			if ( $shapes[ $id ]['duration_seconds'] >= 0 ) {
 				$videos[ $index ]['duration_seconds'] = (string) $shapes[ $id ]['duration_seconds'];
 			}
@@ -238,11 +241,14 @@ class SERVANTLY_SI_Importer {
 			$row = $shapes[ $video_id ] ?? array(
 				'is_vertical'      => '0',
 				'duration_seconds' => -1,
+				'duration'         => '',
 			);
 			update_post_meta( $post_id, 'sermon_is_vertical', '1' === $row['is_vertical'] ? '1' : '0' );
-			if ( isset( $row['duration_seconds'] ) && (int) $row['duration_seconds'] >= 0 ) {
-				update_post_meta( $post_id, 'sermon_duration_seconds', (string) (int) $row['duration_seconds'] );
-			}
+			$this->persist_duration(
+				$post_id,
+				isset( $row['duration'] ) ? (string) $row['duration'] : '',
+				isset( $row['duration_seconds'] ) ? (int) $row['duration_seconds'] : -1
+			);
 			++$updated;
 		}
 
@@ -432,6 +438,14 @@ class SERVANTLY_SI_Importer {
 					}
 				}
 			}
+			// Duration is not an editorial field. Refresh it on locked posts too.
+			if ( get_post_meta( $existing, '_sermon_locked', true ) ) {
+				$this->persist_duration(
+					$existing,
+					isset( $video['duration'] ) ? (string) $video['duration'] : '',
+					isset( $video['duration_seconds'] ) && is_numeric( $video['duration_seconds'] ) ? (int) $video['duration_seconds'] : -1
+				);
+			}
 			return 'skipped';
 		}
 
@@ -615,15 +629,18 @@ class SERVANTLY_SI_Importer {
 		if ( isset( $video['is_vertical'] ) && in_array( (string) $video['is_vertical'], array( '0', '1' ), true ) ) {
 			$meta_map['sermon_is_vertical'] = (string) $video['is_vertical'];
 		}
-		if ( isset( $video['duration_seconds'] ) && is_numeric( $video['duration_seconds'] ) && (int) $video['duration_seconds'] >= 0 ) {
-			$meta_map['sermon_duration_seconds'] = (string) (int) $video['duration_seconds'];
-		}
 
 		foreach ( $meta_map as $key => $value ) {
 			if ( '' !== $value ) {
 				update_post_meta( $post_id, $key, $value );
 			}
 		}
+
+		$this->persist_duration(
+			$post_id,
+			isset( $video['duration'] ) ? (string) $video['duration'] : '',
+			isset( $video['duration_seconds'] ) && is_numeric( $video['duration_seconds'] ) ? (int) $video['duration_seconds'] : -1
+		);
 
 		// Assign custom taxonomy terms.
 		// Pass term IDs instead of name strings when the term already exists so WordPress
@@ -857,5 +874,154 @@ class SERVANTLY_SI_Importer {
 		}
 
 		return wp_date( 'Y-m-d H:i:s', $timestamp );
+	}
+
+	/**
+	 * How many sermons one duration backfill request asks YouTube about.
+	 *
+	 * YouTube's videos.list accepts 50 IDs and costs 1 quota unit per request.
+	 */
+	public const DURATION_BACKFILL_BATCH = 50;
+
+	/**
+	 * Save the ISO 8601 duration and the seconds used by the vertical-video filter.
+	 *
+	 * Existing seconds are left alone when YouTube did not return a length, so a
+	 * failed lookup cannot wipe a duration that is already stored.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $iso     Raw or normalized ISO 8601 duration.
+	 * @param int    $seconds Length in seconds, or -1 when unknown.
+	 * @return bool True when a duration was stored.
+	 */
+	private function persist_duration( int $post_id, string $iso, int $seconds ): bool {
+		$iso = SERVANTLY_SI_YouTube_API::normalize_iso8601_duration( $iso );
+		if ( '' === $iso && $seconds > 0 ) {
+			$iso = SERVANTLY_SI_YouTube_API::seconds_to_iso8601( $seconds );
+		}
+		if ( '' === $iso ) {
+			return false;
+		}
+
+		$parsed = SERVANTLY_SI_YouTube_API::parse_iso8601_duration( $iso );
+		if ( $parsed < 1 ) {
+			return false;
+		}
+
+		update_post_meta( $post_id, 'sermon_duration', $iso );
+		update_post_meta( $post_id, 'sermon_duration_seconds', (string) $parsed );
+		delete_post_meta( $post_id, '_sermon_duration_skip' );
+
+		return true;
+	}
+
+	/**
+	 * Fetch durations for the next sermons that do not have one yet.
+	 *
+	 * One call is a single videos.list request (1 quota unit, up to 50 videos).
+	 * Sermons YouTube no longer has a length for are marked so the next click
+	 * moves on instead of asking about the same IDs forever.
+	 *
+	 * @return array{updated: int, remaining: int, failed: bool, error: string}
+	 */
+	public function backfill_duration_batch(): array {
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'post',
+				'post_status'            => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+				'posts_per_page'         => self::DURATION_BACKFILL_BATCH,
+				'fields'                 => 'ids',
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'no_found_rows'          => false,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+				// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query'             => array(
+					'relation' => 'AND',
+					array(
+						'key'     => 'sermon_video_id',
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => 'sermon_duration',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => '_sermon_duration_skip',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+				// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+			)
+		);
+
+		$post_ids = array_map( 'intval', $query->posts );
+		$found    = (int) $query->found_posts;
+		if ( array() === $post_ids ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => 0,
+				'failed'    => false,
+				'error'     => '',
+			);
+		}
+
+		update_meta_cache( 'post', $post_ids );
+
+		$by_video = array();
+		foreach ( $post_ids as $post_id ) {
+			$video_id = sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_video_id', true ) );
+			if ( '' === $video_id ) {
+				update_post_meta( $post_id, '_sermon_duration_skip', '1' );
+				continue;
+			}
+			$by_video[ $video_id ][] = $post_id;
+		}
+
+		if ( array() === $by_video ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => max( 0, $found - count( $post_ids ) ),
+				'failed'    => false,
+				'error'     => '',
+			);
+		}
+
+		$shapes = $this->youtube->classify_video_ids( array_keys( $by_video ) );
+		if ( is_wp_error( $shapes ) ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => $found,
+				'failed'    => true,
+				'error'     => $shapes->get_error_message(),
+			);
+		}
+
+		$updated = 0;
+		foreach ( $post_ids as $post_id ) {
+			$video_id = sanitize_text_field( (string) get_post_meta( $post_id, 'sermon_video_id', true ) );
+			if ( '' === $video_id || ! isset( $shapes[ $video_id ] ) ) {
+				continue;
+			}
+			$row   = $shapes[ $video_id ];
+			$saved = $this->persist_duration(
+				$post_id,
+				isset( $row['duration'] ) ? (string) $row['duration'] : '',
+				isset( $row['duration_seconds'] ) ? (int) $row['duration_seconds'] : -1
+			);
+			if ( $saved ) {
+				++$updated;
+				continue;
+			}
+			update_post_meta( $post_id, '_sermon_duration_skip', '1' );
+		}
+
+		return array(
+			'updated'   => $updated,
+			'remaining' => max( 0, $found - count( $post_ids ) ),
+			'failed'    => false,
+			'error'     => '',
+		);
 	}
 }

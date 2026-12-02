@@ -4,7 +4,7 @@ Tags: sermon, church, youtube, sermon manager, church website
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.10
+Stable tag: 2.3.11
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -256,7 +256,7 @@ It is almost always **UC** plus **22** more characters (**24** total), no spaces
 
 Google’s default free quota for the YouTube Data API is **10,000 units per day** per project (Google may change policy; check your Cloud Console **Quotas** page). **Units are not “sermons”** — each `playlistItems.list` or `videos.list` request typically costs **1 unit**; `channels.list` is **1 unit** when needed (non-standard channel IDs).
 
-**Imports:** roughly **1 unit per 50 videos** listed from the uploads playlist (each API page). A **latest** run only pulls a capped number of recent videos. **Auto-Import** uses that same recent-only scope on your schedule.
+**Imports:** roughly **1 unit per 50 videos** listed from the uploads playlist (each API page), plus **1 unit per 50 videos** for `videos.list` (`contentDetails`), which supplies the video length. A **latest** run only pulls a capped number of recent videos. **Auto-Import** uses that same recent-only scope on your schedule. **Fetch missing durations** (Import tab, or `wp servantly sermons backfill-duration`) uses **1 unit per 50 sermons** that do not have a length yet.
 
 **Live detection:** when the site actually hits YouTube during a **service-time window**, one refresh uses **playlistItems** + **videos.list** = **up to 2 units**. Outside those windows the plugin does **not** poll YouTube for live status; cached responses may use **0** additional units.
 
@@ -369,6 +369,13 @@ This plugin does **not** send any data to WhoKnew.io servers. The optional **Pro
 25. Watch Online page — live sermon in progress with the YouTube live chat panel open
 
 == Changelog ==
+
+= 2.3.11 =
+* New: Sermon pages include a VideoObject for the YouTube video. When Yoast SEO is active it is added to Yoast's graph. Otherwise the plugin prints one JSON-LD block.
+* New: Imports save the video length from YouTube (`contentDetails.duration`). Sermon Importer → Import → Fetch missing durations fills in older sermons, 50 at a time (1 API quota unit per click). WP-CLI: `wp servantly sermons backfill-duration`.
+* New: The length is shown on the sermon page and on archive cards when it is known.
+* New: A sermon's social sharing image is that sermon's YouTube thumbnail.
+* New: Sermon Importer shows a notice listing sermons that have no speaker or no scripture reference.
 
 = 2.3.10 =
 * Declared compatibility with WordPress 7.2.

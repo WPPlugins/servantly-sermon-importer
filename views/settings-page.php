@@ -20,9 +20,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param SERVANTLY_SI_Admin $admin      Admin instance.
  */
 function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Admin $admin ): void {
-	$import_result = null;
+	$import_result   = null;
+	$duration_result = null;
 	if ( 'import' === $active_tab ) {
-		$import_result = $admin->maybe_run_import();
+		$import_result   = $admin->maybe_run_import();
+		$duration_result = $admin->maybe_backfill_durations();
 	}
 	?>
 <div class="wrap">
@@ -229,6 +231,38 @@ function servantly_si_render_settings_page( string $active_tab, SERVANTLY_SI_Adm
 					?>
 				</p>
 			</form>
+
+			<h2><?php esc_html_e( 'Video duration', 'servantly-sermon-importer' ); ?></h2>
+			<p>
+				<?php esc_html_e( 'New imports save each video\'s length from YouTube. Use this to fill in sermons that were imported before that. Each click checks up to 50 sermons and uses 1 API quota unit. Click again until none remain.', 'servantly-sermon-importer' ); ?>
+			</p>
+			<?php if ( is_array( $duration_result ) ) : ?>
+				<div class="notice notice-<?php echo ! empty( $duration_result['failed'] ) ? 'error' : 'success'; ?> inline">
+					<p>
+						<?php
+						if ( ! empty( $duration_result['failed'] ) ) {
+							echo esc_html( (string) $duration_result['error'] );
+						} elseif ( (int) $duration_result['updated'] < 1 && (int) $duration_result['remaining'] < 1 ) {
+							esc_html_e( 'Every sermon already has a duration.', 'servantly-sermon-importer' );
+						} else {
+							printf(
+								/* translators: 1: sermons updated, 2: sermons still missing a duration. */
+								esc_html__( 'Saved %1$d duration(s). %2$d sermon(s) still need one. This used 1 YouTube quota unit.', 'servantly-sermon-importer' ),
+								(int) $duration_result['updated'],
+								(int) $duration_result['remaining']
+							);
+						}
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+			<form method="post">
+				<?php wp_nonce_field( 'servantly_si_backfill_duration', 'servantly_si_duration_nonce' ); ?>
+				<?php submit_button( __( 'Fetch missing durations', 'servantly-sermon-importer' ), 'secondary', 'servantly_si_backfill_duration', false ); ?>
+			</form>
+			<p class="description">
+				<?php esc_html_e( 'WP-CLI does the same job: wp servantly sermons backfill-duration --batches=5', 'servantly-sermon-importer' ); ?>
+			</p>
 		<?php endif; ?>
 
 	<?php elseif ( 'manage' === $active_tab ) : ?>

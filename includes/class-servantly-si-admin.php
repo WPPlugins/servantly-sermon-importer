@@ -107,6 +107,7 @@ class SERVANTLY_SI_Admin {
 		add_action( 'updated_option', array( $this, 'handle_option_updated' ), 10, 3 );
 		add_action( 'admin_post_' . self::BULK_MERGE_ACTION, array( $this, 'handle_bulk_tax_merge' ) );
 		add_action( 'admin_post_' . self::FIX_DUPES_ACTION, array( $this, 'handle_fix_duplicate_terms' ) );
+		add_action( 'admin_notices', array( $this, 'render_missing_sermon_data_notice' ) );
 		register_setting(
 			self::OPTION_GROUP,
 			self::OPTION_NAME,
@@ -2088,6 +2089,241 @@ class SERVANTLY_SI_Admin {
 		$importer = new SERVANTLY_SI_Importer( $youtube, $parser );
 
 		return $importer->run( $max_videos );
+	}
+
+	/**
+	 * Fetch durations for one batch of sermons. Called from the Import tab.
+	 *
+	 * @return array{updated: int, remaining: int, failed: bool, error: string}|null Null when this request is not a backfill.
+	 */
+	public function maybe_backfill_durations() {
+		if ( ! isset( $_POST['servantly_si_duration_nonce'] ) ) {
+			return null;
+		}
+
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['servantly_si_duration_nonce'] ) ), 'servantly_si_backfill_duration' ) ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => 0,
+				'failed'    => true,
+				'error'     => __( 'Security check failed. Please try again.', 'servantly-sermon-importer' ),
+			);
+		}
+
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => 0,
+				'failed'    => true,
+				'error'     => __( 'You do not have permission to run this action.', 'servantly-sermon-importer' ),
+			);
+		}
+
+		$opts = $this->get_options();
+		if ( '' === $opts['api_key'] || '' === $opts['channel_id'] ) {
+			return array(
+				'updated'   => 0,
+				'remaining' => 0,
+				'failed'    => true,
+				'error'     => __( 'Please configure your YouTube API Key and Channel ID in the Settings tab first.', 'servantly-sermon-importer' ),
+			);
+		}
+
+		$importer = new SERVANTLY_SI_Importer(
+			new SERVANTLY_SI_YouTube_API( $opts['api_key'], $opts['channel_id'] ),
+			new SERVANTLY_SI_Title_Parser()
+		);
+
+		return $importer->backfill_duration_batch();
+	}
+
+	/**
+	 * List published sermons that have no speaker, no scripture reference, or neither.
+	 */
+	public function render_missing_sermon_data_notice(): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			return;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'toplevel_page_servantly-sermon-importer' !== $screen->id ) {
+			return;
+		}
+
+		$issues = $this->sermons_missing_speaker_or_scripture();
+		if ( array() === $issues['rows'] ) {
+			return;
+		}
+
+		echo '<div class="notice notice-warning"><p><strong>';
+		echo esc_html(
+			sprintf(
+				/* translators: %d: number of sermons listed. */
+				_n(
+					'%d sermon is missing a speaker or scripture reference.',
+					'%d sermons are missing a speaker or scripture reference.',
+					count( $issues['rows'] ),
+					'servantly-sermon-importer'
+				),
+				count( $issues['rows'] )
+			)
+		);
+		echo '</strong></p>';
+
+		if ( $issues['capped'] ) {
+			echo '<p>';
+			esc_html_e( 'Showing the newest matches. Older sermons may be missing the same details.', 'servantly-sermon-importer' );
+			echo '</p>';
+		}
+
+		echo '<ul style="list-style:disc;margin:0 0 1em 1.4em;max-height:16em;overflow:auto;">';
+		foreach ( $issues['rows'] as $row ) {
+			$link = get_edit_post_link( $row['id'], 'raw' );
+			if ( ! is_string( $link ) || '' === $link ) {
+				$link = (string) get_permalink( $row['id'] );
+			}
+			$title = '<a href="' . esc_url( $link ) . '">"' . esc_html( $row['title'] ) . '"</a>';
+			echo '<li>';
+			echo wp_kses(
+				sprintf(
+					/* translators: 1: quoted sermon title, linked to the editor. 2: publish date. 3: what is missing. */
+					__( '%1$s (%2$s) %3$s.', 'servantly-sermon-importer' ),
+					$title,
+					esc_html( $row['date'] ),
+					esc_html( $row['problem'] )
+				),
+				array(
+					'a' => array(
+						'href' => array(),
+					),
+				)
+			);
+			echo '</li>';
+		}
+		echo '</ul></div>';
+	}
+
+	/**
+	 * Published sermons in the Sermons category with no speaker term or an empty scripture reference.
+	 *
+	 * @return array{rows: array<int, array{id: int, title: string, date: string, problem: string}>, capped: bool}
+	 */
+	private function sermons_missing_speaker_or_scripture(): array {
+		$cap  = 100;
+		$base = array(
+			'post_type'              => 'post',
+			'post_status'            => 'publish',
+			'category_name'          => 'sermons',
+			'posts_per_page'         => $cap,
+			'fields'                 => 'ids',
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'no_found_rows'          => false,
+			'update_post_meta_cache' => true,
+			'update_post_term_cache' => false,
+		);
+
+		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+		$speaker_query = new WP_Query(
+			array_merge(
+				$base,
+				array(
+					'tax_query' => array(
+						array(
+							'taxonomy' => 'servantly_si_sermon_speaker',
+							'operator' => 'NOT EXISTS',
+						),
+					),
+				)
+			)
+		);
+		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+
+		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		$scripture_query = new WP_Query(
+			array_merge(
+				$base,
+				array(
+					'meta_query' => array(
+						'relation' => 'OR',
+						array(
+							'key'     => 'sermon_scripture',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => 'sermon_scripture',
+							'value'   => '',
+							'compare' => '=',
+						),
+					),
+				)
+			)
+		);
+		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+
+		$missing = array();
+		foreach ( $speaker_query->posts as $post_id ) {
+			$post_id                        = (int) $post_id;
+			$missing[ $post_id ]['speaker'] = true;
+		}
+		foreach ( $scripture_query->posts as $post_id ) {
+			$post_id = (int) $post_id;
+			if ( '' === trim( (string) get_post_meta( $post_id, 'sermon_scripture', true ) ) ) {
+				$missing[ $post_id ]['scripture'] = true;
+			}
+		}
+
+		if ( array() === $missing ) {
+			return array(
+				'rows'   => array(),
+				'capped' => false,
+			);
+		}
+
+		$posts = get_posts(
+			array(
+				'post_type'              => 'post',
+				'post_status'            => 'publish',
+				'post__in'               => array_keys( $missing ),
+				'posts_per_page'         => count( $missing ),
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			)
+		);
+
+		$rows = array();
+		foreach ( $posts as $post ) {
+			if ( ! $post instanceof WP_Post ) {
+				continue;
+			}
+			$flags   = $missing[ $post->ID ] ?? array();
+			$speaker = ! empty( $flags['speaker'] );
+			$passage = ! empty( $flags['scripture'] );
+			if ( $speaker && $passage ) {
+				$problem = __( 'has no speaker or scripture reference', 'servantly-sermon-importer' );
+			} elseif ( $speaker ) {
+				$problem = __( 'has no speaker set', 'servantly-sermon-importer' );
+			} else {
+				$problem = __( 'has no scripture reference', 'servantly-sermon-importer' );
+			}
+
+			$rows[] = array(
+				'id'      => $post->ID,
+				'title'   => html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'date'    => get_the_date( 'F j, Y', $post ),
+				'problem' => $problem,
+			);
+		}
+
+		$capped = (int) $speaker_query->found_posts > count( $speaker_query->posts )
+			|| (int) $scripture_query->found_posts > count( $scripture_query->posts );
+
+		return array(
+			'rows'   => $rows,
+			'capped' => $capped,
+		);
 	}
 
 	// -------------------------------------------------------------------------

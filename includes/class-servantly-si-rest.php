@@ -290,6 +290,7 @@ class SERVANTLY_SI_REST {
 			'youtube_url'    => esc_url( $youtube_url ),
 			'date'           => get_the_date( 'm/d/Y', $post ),
 			'year'           => (int) get_the_date( 'Y', $post ),
+			'duration'       => servantly_si_duration_label_for_post( $post->ID ),
 		);
 	}
 

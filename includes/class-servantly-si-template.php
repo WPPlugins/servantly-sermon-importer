@@ -406,6 +406,13 @@ class SERVANTLY_SI_Template {
 		if ( $post_date ) {
 			$byline .= '<span class="servantly-single__date">' . esc_html( $post_date ) . '</span>';
 		}
+		$duration_label = servantly_si_duration_label_for_post( (int) $post_id );
+		if ( '' !== $duration_label ) {
+			if ( $speaker || $post_date ) {
+				$byline .= '<span class="servantly-single__byline-sep"> &bull; </span>';
+			}
+			$byline .= '<span class="servantly-single__duration">' . esc_html( $duration_label ) . '</span>';
+		}
 		$byline .= '</p>';
 
 		// Series badge (shown as a pill just below the byline if present).
@@ -593,6 +600,7 @@ class SERVANTLY_SI_Template {
 					'series'            => $series,
 					'series_url'        => $series_url,
 					'post_date'         => $post_date,
+					'duration'          => $duration_label,
 				)
 			) . '</div>';
 		}
@@ -665,6 +673,9 @@ class SERVANTLY_SI_Template {
 		}
 		if ( $p['post_date'] ) {
 			$facts .= $this->build_fact( __( 'Date', 'servantly-sermon-importer' ), esc_html( $p['post_date'] ) );
+		}
+		if ( ! empty( $p['duration'] ) ) {
+			$facts .= $this->build_fact( __( 'Duration', 'servantly-sermon-importer' ), esc_html( (string) $p['duration'] ) );
 		}
 
 		/**

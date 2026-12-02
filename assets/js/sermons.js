@@ -403,6 +403,9 @@
 				? '<span class="servantly-card__speaker">' + escHtml( sermon.speaker ) + '</span>'
 				: '',
 			'<span class="servantly-card__date">' + escHtml( sermon.date ) + '</span>',
+			sermon.duration
+				? '<span class="servantly-card__duration">' + escHtml( sermon.duration ) + '</span>'
+				: '',
 			'</p>',
 			'</div>',
 		].join( '' );
